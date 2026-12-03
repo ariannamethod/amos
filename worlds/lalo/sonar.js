@@ -1,5 +1,5 @@
 /* AMOS somatic loop, adapted from klaus.c 6fad88329538f0a820d5266796d456c9133559c6.
- * Arianna Method / Oleg Ataeff. GPL-3.0; license embedded in Amos-2.html.
+ * Arianna Method / Oleg Ataeff. GPL-3.0; license embedded in amos2.html.
  * Six chambers, 24 coupled phases, slow scars, Hebbian residue, coefficient
  * modulation and bounded re-inhale. The semantic input is AMOS's glyph membrane. */
 const SONAR = (() => {

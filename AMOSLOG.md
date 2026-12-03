@@ -1058,7 +1058,7 @@ RMS activation separation 0.039252 and forecast separation 0.238075 at the recor
 
 ## World contract
 
-`Amos-2.html` is the self-contained runtime. A sibling `worlds/worlds.js` registers
+`amos2.html` is the self-contained runtime. A sibling `worlds/worlds.js` registers
 optional worlds through `window.AMOS2Worlds`, version 1:
 
 ```js

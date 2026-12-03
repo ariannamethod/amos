@@ -39,10 +39,10 @@ def source_text(path):
     return source
 scripts = [sources[0].read_text(), lalo_bundle()] + [source_text(p) for p in sources[1:]]
 html = html.replace('/* AMOS2_SCRIPTS */', '\n\n'.join(scripts).replace('</script', '<\\/script'))
-target = ROOT/'Amos-2.html'
+target = ROOT/'amos2.html'
 if '--check' in sys.argv:
     if not target.exists() or target.read_text()!=html:
-        raise SystemExit('Amos-2.html is stale; run make world')
+        raise SystemExit('amos2.html is stale; run make world')
     print(f'{target}: reproducible ({target.stat().st_size:,} bytes)')
 else:
     target.write_text(html)
