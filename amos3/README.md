@@ -8,8 +8,11 @@ changes their files or their behavior.
 ## Step 1 — the eye
 
 `firmware/` is an ESP-IDF project in C. The board joins no network and needs
-no password. It scans, locks onto the strongest access point, listens to that
-one transmitter in promiscuous mode and reads its channel state (CSI). For
+no password. It scans, tunes to the channel of the strongest access point,
+listens in promiscuous mode for 3 s and locks onto the transmitter that
+delivered the most CSI frames; from then on it reads only that transmitter's
+channel state. (Locking onto the strongest BSSID failed once: a virtual BSSID
+of the same radio delivered no CSI at all.) For
 each frame the amplitudes of 51 LLTF data subcarriers are divided by their
 frame mean, which removes the receiver's automatic gain. Once per second the
 board prints the mean temporal coefficient of variation across subcarriers:
@@ -46,9 +49,45 @@ Record: [results/wave-20261203.jsonl](results/wave-20261203.jsonl), about
 Limitations: one board, one room, one transmitter that AMOS does not control.
 The signal says that the channel moved, not who moved it.
 
+## Step 2 — the subject lives on the board
+
+`main.c` includes the repository's `amos.c` unchanged (`AMOS_NO_MAIN`) and
+gives the subject one second of the field per step: `x0 = motion`; `x1` is
+kept for the hand's channel and `x2` for load, both 0 for now. Without a hand
+every action is 0. Glyphs run in event mode. Each line adds the winning
+acquired glyph, the number of acquired prototypes, familiarity, the subject's
+prediction error for `x0` and the remaining main-task stack:
+
+```json
+{"t":218734,"n":8,"rssi":-57,"motion":0.0769,"glyph":0,"glyphs":2,"fam":0.982,"err":-0.0001,"stack":12656}
+```
+
+The first life died about once a minute: `A stack overflow in task main`.
+With the subject the main task peaks at 3,728 bytes of stack; the default
+main task has 3,584.
+The main task now has 16 kB, and the test fails if a new birth appears inside
+the record. The failed run is kept in
+[results/wave-20261203-stack-overflow.jsonl](results/wave-20261203-stack-overflow.jsonl).
+
+### Gate
+
+Same cued test, same motion criterion, plus two conditions fixed before the
+run: the glyph that wins most often while the hand waves differs from the one
+that wins most often while still, in both repetitions; and no rebirth.
+
+| 2026-12-04 | still | wave | ratio | glyph still | glyph wave |
+|---|---:|---:|---:|---|---|
+| repetition 1 | 0.0762 | 0.1904 | 2.50 | 0 (27/27) | 1 (27/27) |
+| repetition 2 | 0.0703 | 0.2135 | 3.04 | 0 (27/27) | 1 (27/27) |
+
+One life, no rebirth, at least 12,656 bytes of stack left. Record:
+[results/wave-20261204-subject.jsonl](results/wave-20261204-subject.jsonl).
+This life was born 188 s before the test and had already acquired its second
+glyph then; during the test it kept two. No one named either sign.
+
 ## Next
 
-The `amos.c` core runs on the board with this signal as its observation. A
-second board becomes its hand: AMOS commands it to transmit or stay silent,
-so it can learn which changes in the field follow its own act and which come
-from the world.
+A second board becomes the hand: AMOS commands it to transmit or stay silent
+and receives that link in `x1`, so it can learn which changes in the field
+follow its own act and which come from the world. Then the fact journal, the
+named glyph voice with `near`, and the page the board serves.

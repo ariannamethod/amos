@@ -36,7 +36,9 @@ def run(port, out):
 
 
 def judge(path):
-    rows = [json.loads(line) for line in open(path)]
+    every = [json.loads(line) for line in open(path)]
+    rows = [r for r in every if "motion" in r["eye"]]
+    births = sum("birth" in r["eye"] for r in every)
     med = {}
     for phase, _, _ in PLAN:
         m = [r["eye"]["motion"] for r in rows if r["phase"] == phase and r["dt"] >= 3]
@@ -47,7 +49,17 @@ def judge(path):
         ratio = med["wave" + i] / med["still" + i]
         ok &= ratio >= 2
         print(f"rep {i}: ratio {ratio:.2f} {'PASS' if ratio >= 2 else 'FAIL'}")
-    return ok
+    if any("glyph" in r["eye"] for r in rows):
+        # The subject's own sign: the glyph that wins most often while waving must
+        # differ from the one that wins most often while still, in both repetitions.
+        mode = lambda p: statistics.mode([r["eye"]["glyph"] for r in rows if r["phase"] == p and r["dt"] >= 3])
+        for i in "12":
+            still, wave = mode("still" + i), mode("wave" + i)
+            ok &= still != wave
+            print(f"rep {i}: glyph still {still} wave {wave} {'PASS' if still != wave else 'FAIL'}")
+    # One life per test: a rebirth during the record means the subject died.
+    print(f"births during the test: {births} {'PASS' if births == 0 else 'FAIL'}")
+    return ok and births == 0
 
 
 if __name__ == "__main__":
