@@ -1,13 +1,18 @@
 /* AMOS 3 eye. The board listens to the air without joining any network:
  * it locks onto the strongest access point, keeps the channel state of that
  * one transmitter, and once per second prints how much the channel moved.
+ * That motion is the observation of the AMOS subject living on the board.
  * Arianna Method / Oleg Ataeff. GPL-3.0. */
+#define AMOS_NO_MAIN
+#include "../../../amos.c" /* the AMOS subject, included unchanged */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_event.h"
+#include "esp_random.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
 #include "nvs_flash.h"
@@ -15,8 +20,11 @@
 #define SC 64 /* LLTF subcarriers: bytes are (imag, real) for 0..31, then -32..-1 */
 
 static uint8_t bssid[6];
+static int locked;
 static portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
 static struct { int n, rssi; float s[SC], q[SC]; } win;
+static struct { uint8_t mac[6]; int n; } heard[16];
+static int heard_count;
 
 /* Data subcarriers +2..+26 and -26..-1; DC, guards and the first word
  * (invalid on some frames) are skipped. */
@@ -24,6 +32,15 @@ static int used(int k) { return (k >= 2 && k <= 26) || k >= 38; }
 
 static void on_csi(void *ctx, wifi_csi_info_t *d)
 {
+    if (!locked) { /* count which transmitters actually deliver CSI on this channel */
+        portENTER_CRITICAL(&lock);
+        int i = 0;
+        while (i < heard_count && memcmp(heard[i].mac, d->mac, 6)) i++;
+        if (i == heard_count && heard_count < 16) memcpy(heard[heard_count++].mac, d->mac, 6);
+        if (i < heard_count) heard[i].n++;
+        portEXIT_CRITICAL(&lock);
+        return;
+    }
     if (memcmp(d->mac, bssid, 6) || d->len < 2 * SC) return;
     float a[SC], mean = 0;
     for (int k = 0; k < SC; k++) {
@@ -41,7 +58,10 @@ static void on_csi(void *ctx, wifi_csi_info_t *d)
     portEXIT_CRITICAL(&lock);
 }
 
-static uint8_t lock_strongest(void)
+/* The strongest access point chooses the channel. A strong BSSID can still
+ * deliver no CSI (a virtual BSSID of the same radio did), so the lock goes to
+ * the transmitter that delivers the most CSI frames in 3 s. */
+static uint8_t strongest_channel(void)
 {
     static wifi_ap_record_t ap[20];
     for (;;) {
@@ -52,13 +72,29 @@ static uint8_t lock_strongest(void)
         if (n) {
             int b = 0;
             for (int i = 1; i < n; i++) if (ap[i].rssi > ap[b].rssi) b = i;
-            memcpy(bssid, ap[b].bssid, 6);
-            printf("{\"lock\":\"%02x:%02x:%02x:%02x:%02x:%02x\",\"ch\":%d,\"rssi\":%d,\"aps\":%d}\n",
-                   bssid[0], bssid[1], bssid[2], bssid[3], bssid[4], bssid[5], ap[b].primary, ap[b].rssi, n);
+            printf("{\"ch\":%d,\"rssi\":%d,\"aps\":%d}\n", ap[b].primary, ap[b].rssi, n);
             return ap[b].primary;
         }
-        printf("{\"lock\":null,\"aps\":0}\n");
+        printf("{\"ch\":null,\"aps\":0}\n");
         vTaskDelay(pdMS_TO_TICKS(5000));
+    }
+}
+
+static void lock_busiest(void)
+{
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(3000));
+        portENTER_CRITICAL(&lock);
+        int b = -1;
+        for (int i = 0; i < heard_count; i++) if (b < 0 || heard[i].n > heard[b].n) b = i;
+        if (b >= 0) { memcpy(bssid, heard[b].mac, 6); locked = 1; }
+        portEXIT_CRITICAL(&lock);
+        if (b >= 0) {
+            printf("{\"lock\":\"%02x:%02x:%02x:%02x:%02x:%02x\",\"frames\":%d,\"heard\":%d}\n",
+                   bssid[0], bssid[1], bssid[2], bssid[3], bssid[4], bssid[5], heard[b].n, heard_count);
+            return;
+        }
+        printf("{\"lock\":null,\"heard\":0}\n");
     }
 }
 
@@ -72,13 +108,25 @@ void app_main(void)
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_start());
 
-    uint8_t ch = lock_strongest();
+    uint8_t ch = strongest_channel();
     ESP_ERROR_CHECK(esp_wifi_set_promiscuous(true));
     ESP_ERROR_CHECK(esp_wifi_set_channel(ch, WIFI_SECOND_CHAN_NONE));
     wifi_csi_config_t csi = {.lltf_en = true};
     ESP_ERROR_CHECK(esp_wifi_set_csi_config(&csi));
     ESP_ERROR_CHECK(esp_wifi_set_csi_rx_cb(on_csi, NULL));
     ESP_ERROR_CHECK(esp_wifi_set_csi(true));
+    lock_busiest();
+
+    /* x0 = motion of the field; x1 is reserved for the hand's channel, x2 for load.
+     * Without a hand every action is 0. */
+    static Subject amos;
+    uint64_t seed = ((uint64_t)esp_random() << 32) | esp_random(), tick = 0;
+    subject_init(&amos, seed, AMOS_NORMAL);
+    amos.glyph.enabled = GLYPH_EVENTS;
+    amos.glyph.learning = 1;
+    printf("{\"birth\":\"%016llx\",\"reset\":%d}\n", (unsigned long long)seed, (int)esp_reset_reason());
+    Observation seen;
+    int alive = 0;
 
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(1000));
@@ -96,7 +144,25 @@ void app_main(void)
             }
             motion /= 51;
         }
-        printf("{\"t\":%lld,\"n\":%d,\"rssi\":%d,\"motion\":%.4f}\n",
-               esp_timer_get_time() / 1000, w.n, w.n ? w.rssi / w.n : 0, motion);
+        if (w.n < 2) {
+            printf("{\"t\":%lld,\"n\":%d}\n", esp_timer_get_time() / 1000, w.n);
+            continue;
+        }
+        Observation now = {{motion, 0., 0.}};
+        double err = 0.;
+        if (alive) {
+            Transition t;
+            subject_learn(&amos, &seen, 0., &now, ++tick, &t);
+            err = now.x[0] - t.predicted[0];
+        }
+        subject_observe(&amos, &now);
+        seen = now;
+        alive = 1;
+        const double *mix = amos.glyph.sequence + AMOS_K - AMOS_G;
+        int glyph = 0;
+        for (int i = 1; i < AMOS_G; i++) if (mix[i] > mix[glyph]) glyph = i;
+        printf("{\"t\":%lld,\"n\":%d,\"rssi\":%d,\"motion\":%.4f,\"glyph\":%d,\"glyphs\":%d,\"fam\":%.3f,\"err\":%.4f,\"stack\":%u}\n",
+               esp_timer_get_time() / 1000, w.n, w.rssi / w.n, motion, glyph, amos.glyph.count,
+               amos.glyph.familiarity[AMOS_L - 1], err, (unsigned)uxTaskGetStackHighWaterMark(NULL));
     }
 }
