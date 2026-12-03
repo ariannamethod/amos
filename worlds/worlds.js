@@ -1,4 +1,4 @@
-/* Optional environments for Amos-2.html. Keep this folder beside the HTML to
+/* Optional environments for amos2.html. Keep this folder beside the HTML to
  * add these instruments. The same saved life also opens without the folder.
  * Arianna Method / Oleg Ataeff. Implementation: Codex. */
 (() => {

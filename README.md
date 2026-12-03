@@ -13,7 +13,7 @@ This repository contains two systems:
 | System | World | Open |
 |---|---|---|
 | **AMOS** | A simulated world shared with the recurrent subject | [Browser laboratory](web/index.html) |
-| **AMOS 2** | External facts, acquired relations and self-reflection | [Amos-2.html](Amos-2.html) |
+| **AMOS 2** | External facts, acquired relations and self-reflection | [amos2.html](amos2.html) |
 
 Both browser bodies run locally. AMOS 2 carries its fact heart and learning organs inside its HTML; an optional `worlds/` folder adds sensors.
 
@@ -153,7 +153,7 @@ the acquired history attached to them. **Glyph captions** in life settings choos
 their displayed names, including grown compounds. English is the default; switching
 captions preserves the life exactly. Original source words remain in their receipts.
 
-**[Amos-2.html](Amos-2.html)** is the self-contained minimum. Open that one file:
+**[amos2.html](amos2.html)** is the self-contained minimum. Open that one file:
 the fact heart, learning subject, kinetic history, glyph voice and complete life
 continuation are inside it. A sibling **[worlds/](AMOSLOG.md#world-contract)** folder adds
 environments and further points of development. The same life continues when
@@ -384,7 +384,7 @@ are checked with a 1e-8 numerical tolerance, and sampled decisions are checked
 exactly. `make check` runs the reference-body and standalone-heart checks with
 Python 3, Node.js and a C compiler. C itself still needs only libc and libm.
 `make lab` creates one portable offline laboratory in `dist/`; `make world`
-rebuilds `Amos-2.html`. The original reference bodies use 24 neurons; AMOS 2
+rebuilds `amos2.html`. The original reference bodies use 24 neurons; AMOS 2
 selects the expanded 40-neuron JavaScript body.
 
 ---

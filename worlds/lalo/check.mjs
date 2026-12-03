@@ -1,4 +1,4 @@
-// Behavioral gates over the same inline organs shipped in Amos-2.html.
+// Behavioral gates over the same inline organs shipped in amos2.html.
 // USGS/weather fixtures below are explicitly synthetic and stay in this test.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {gunzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
-const html=readFileSync(new URL('../../Amos-2.html',import.meta.url),'utf8');
+const html=readFileSync(new URL('../../amos2.html',import.meta.url),'utf8');
 const code=html.match(/<script>([\s\S]*?)<\/script>/)[1].split('/* Kinetic instrument:')[0];
 const context=vm.createContext({TextEncoder,TextDecoder,console,AbortController,fetch,ReadableStream,WebAssembly,atob});
 vm.runInContext(code+';globalThis.organs={AMOS,LALO,VOICE,LANGUAGES,PERCEPTION,RELATIONS,COGNITION,SONAR,TRANSITIONS,AMOS2,JANUS,CALENDAR};',context);
