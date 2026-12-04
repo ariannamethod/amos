@@ -5,15 +5,18 @@
  * Arianna Method / Oleg Ataeff. GPL-3.0. */
 #define AMOS_NO_MAIN
 #include "../../../amos.c" /* the AMOS subject, included unchanged */
+#include "life.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_event.h"
+#include "esp_heap_caps.h"
 #include "esp_random.h"
 #include "esp_system.h"
 #include "esp_timer.h"
+#include "esp_vfs_fat.h"
 #include "esp_wifi.h"
 #include "nvs_flash.h"
 
@@ -80,18 +83,30 @@ static uint8_t strongest_channel(void)
     }
 }
 
+/* A life that wakes keeps its transmitter when it still hears it: the one
+ * locked before is remembered in NVS and wins over a busier stranger. */
 static void lock_busiest(void)
 {
+    uint8_t kept[6];
+    size_t len = sizeof kept;
+    nvs_handle_t nv;
+    ESP_ERROR_CHECK(nvs_open("amos3", NVS_READWRITE, &nv));
+    int known = nvs_get_blob(nv, "lock", kept, &len) == ESP_OK && len == 6;
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(3000));
         portENTER_CRITICAL(&lock);
-        int b = -1;
-        for (int i = 0; i < heard_count; i++) if (b < 0 || heard[i].n > heard[b].n) b = i;
+        int b = -1, k = 0;
+        for (int i = 0; i < heard_count; i++) {
+            if (known && heard[i].n >= 6 && !memcmp(heard[i].mac, kept, 6)) { b = i; k = 1; break; } /* 2 frames/s, the eye's minimum */
+            if (b < 0 || heard[i].n > heard[b].n) b = i;
+        }
         if (b >= 0) { memcpy(bssid, heard[b].mac, 6); locked = 1; }
         portEXIT_CRITICAL(&lock);
         if (b >= 0) {
-            printf("{\"lock\":\"%02x:%02x:%02x:%02x:%02x:%02x\",\"frames\":%d,\"heard\":%d}\n",
-                   bssid[0], bssid[1], bssid[2], bssid[3], bssid[4], bssid[5], heard[b].n, heard_count);
+            if (!k) { nvs_set_blob(nv, "lock", bssid, 6); nvs_commit(nv); }
+            nvs_close(nv);
+            printf("{\"lock\":\"%02x:%02x:%02x:%02x:%02x:%02x\",\"frames\":%d,\"heard\":%d,\"kept\":%d}\n",
+                   bssid[0], bssid[1], bssid[2], bssid[3], bssid[4], bssid[5], heard[b].n, heard_count, k);
             return;
         }
         printf("{\"lock\":null,\"heard\":0}\n");
@@ -118,13 +133,25 @@ void app_main(void)
     lock_busiest();
 
     /* x0 = motion of the field; x1 is reserved for the hand's channel, x2 for load.
-     * Without a hand every action is 0. */
-    static Subject amos;
-    uint64_t seed = ((uint64_t)esp_random() << 32) | esp_random(), tick = 0;
-    subject_init(&amos, seed, AMOS_NORMAL);
-    amos.glyph.enabled = GLYPH_EVENTS;
-    amos.glyph.learning = 1;
-    printf("{\"birth\":\"%016llx\",\"reset\":%d}\n", (unsigned long long)seed, (int)esp_reset_reason());
+     * Without a hand every action is 0. The life sits in PSRAM and is saved to
+     * the `life` partition every 60 steps; world.tick counts the steps. */
+    static wl_handle_t wl;
+    esp_vfs_fat_mount_config_t mount = {.format_if_mount_failed = true, .max_files = 2, .allocation_unit_size = 4096};
+    ESP_ERROR_CHECK(esp_vfs_fat_spiflash_mount_rw_wl("/life", "life", &mount, &wl));
+    Snapshot *life = heap_caps_malloc(sizeof *life, MALLOC_CAP_SPIRAM);
+    if (!life) abort();
+    Subject *amos = &life->subject;
+    int next, rejected, reset = (int)esp_reset_reason();
+    if (life_load(life, "/life", &next, &rejected)) {
+        printf("{\"wake\":\"%016llx\",\"tick\":%llu,\"glyphs\":%d,\"rejected\":%d,\"reset\":%d}\n",
+               (unsigned long long)life->seed, (unsigned long long)life->world.tick, amos->glyph.count, rejected, reset);
+    } else {
+        uint64_t seed = ((uint64_t)esp_random() << 32) | esp_random();
+        snapshot_init(life, seed, AMOS_NORMAL);
+        amos->glyph.enabled = GLYPH_EVENTS;
+        amos->glyph.learning = 1;
+        printf("{\"birth\":\"%016llx\",\"rejected\":%d,\"reset\":%d}\n", (unsigned long long)seed, rejected, reset);
+    }
     Observation seen;
     int alive = 0;
 
@@ -150,19 +177,26 @@ void app_main(void)
         }
         Observation now = {{motion, 0., 0.}};
         double err = 0.;
+        int learned = alive;
         if (alive) {
             Transition t;
-            subject_learn(&amos, &seen, 0., &now, ++tick, &t);
+            subject_learn(amos, &seen, 0., &now, ++life->world.tick, &t);
             err = now.x[0] - t.predicted[0];
         }
-        subject_observe(&amos, &now);
+        subject_observe(amos, &now);
         seen = now;
         alive = 1;
-        const double *mix = amos.glyph.sequence + AMOS_K - AMOS_G;
+        const double *mix = amos->glyph.sequence + AMOS_K - AMOS_G;
         int glyph = 0;
         for (int i = 1; i < AMOS_G; i++) if (mix[i] > mix[glyph]) glyph = i;
         printf("{\"t\":%lld,\"n\":%d,\"rssi\":%d,\"motion\":%.4f,\"glyph\":%d,\"glyphs\":%d,\"fam\":%.3f,\"err\":%.4f,\"stack\":%u}\n",
-               esp_timer_get_time() / 1000, w.n, w.rssi / w.n, motion, glyph, amos.glyph.count,
-               amos.glyph.familiarity[AMOS_L - 1], err, (unsigned)uxTaskGetStackHighWaterMark(NULL));
+               esp_timer_get_time() / 1000, w.n, w.rssi / w.n, motion, glyph, amos->glyph.count,
+               amos->glyph.familiarity[AMOS_L - 1], err, (unsigned)uxTaskGetStackHighWaterMark(NULL));
+        if (learned && life->world.tick % 60 == 0) {
+            int64_t t0 = esp_timer_get_time();
+            int ok = life_save(life, "/life", &next);
+            printf("{\"saved\":%d,\"seed\":\"%016llx\",\"tick\":%llu,\"ms\":%lld}\n", ok, (unsigned long long)life->seed,
+                   (unsigned long long)life->world.tick, (esp_timer_get_time() - t0) / 1000);
+        }
     }
 }
