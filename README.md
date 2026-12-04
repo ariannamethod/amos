@@ -61,8 +61,12 @@ named either sign.
 empty room. From the bed, behind a wooden partition, a person coming back and
 sitting down stayed at 1.24×: the field has to reach the motion.
 
+**A life survives a power cut.** The subject is saved to flash every minute;
+after a pulled cable the board wakes as the same life instead of being born
+again.
+
 Next, a second board becomes the hand, so AMOS can learn which changes follow
-its own act; the life survives a power cut; facts arrive in a LALO journal.
+its own act; facts arrive in a LALO journal.
 The body, its build and every record are in [amos3/README.md](amos3/README.md).
 
 ---
