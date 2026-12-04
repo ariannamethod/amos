@@ -11,7 +11,7 @@ import json, os, shutil, statistics, subprocess, sys, time
 
 PLAN = [("prep", 30, "Get ready. Test starts in thirty seconds."), ("still1", 30, "Sit still"),
         ("wave1", 30, "Wave now"), ("still2", 30, "Sit still"), ("wave2", 30, "Wave now")]
-LOCK = "/tmp/claude-say-lock"  # the voice lock of the macOS session hooks: one speaker at a time
+LOCK = "/tmp/claude-say-lock"  # shared with the other speakers on this Mac: one voice at a time
 
 
 def cue(text):

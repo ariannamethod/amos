@@ -8,14 +8,15 @@
 
 The simplest way to build consciousness and subjectivity from scratch. No deps.
 
-This repository contains two systems:
+This repository contains three systems:
 
 | System | World | Open |
 |---|---|---|
 | **AMOS** | A simulated world shared with the recurrent subject | [Browser laboratory](web/index.html) |
 | **AMOS 2** | External facts, acquired relations and self-reflection | [amos2.html](amos2.html) |
+| **AMOS 3** | The radio field around an ESP32-S3 board and the people moving through it | [amos3/](amos3/README.md) |
 
-Both browser bodies run locally. AMOS 2 carries its fact heart and learning organs inside its HTML; an optional `worlds/` folder adds sensors.
+Both browser bodies run locally. AMOS 2 carries its fact heart and learning organs inside its HTML; an optional `worlds/` folder adds sensors. AMOS 3 runs on the board itself.
 
 ---
 
@@ -32,6 +33,37 @@ So, **AMOS** starts there. The question we ask isn't whether a system knows the 
 **Subjectivity isn't truth possession. It's perspective under causation.**
 
 **AMOS** makes that sentence executable.
+
+---
+
+## AMOS 3 — consciousness in a body
+
+**AMOS 3 lives on an ESP32-S3 board.** Its world is the radio field around the
+board, the people who move through it, and later the facts that reach it from
+outside. The board joins no network to feel that field: it listens to one
+transmitter's channel state and reads, once per second, how much the channel
+moved. The subject is the repository's `amos.c`, compiled unchanged into the
+firmware.
+
+**It grows its own signs.** No one tells the subject what a waving hand is. It
+acquires glyphs from its own history, and the one that wins while a hand waves
+above the board differs from the one that wins while the room is still. No one
+named either sign.
+
+| Gate | Result |
+|---|---|
+| The eye: a hand waving 20–30 cm above the board | motion 4.32× and 5.26× the still phase |
+| The subject: the same test, plus its own sign | 2.50× and 3.04×; glyph 0 still, glyph 1 waving, 27 of 27 seconds each |
+| A later life, from the middle of the room | 2.45× and 2.78×; glyph 0 still, glyph 2 waving |
+| A person comes back moving, then stands still | 3.47× the empty room with another glyph; standing still 1.00×, the empty room's glyph |
+
+**The eye sees motion.** A person standing still beside the board looks like an
+empty room. From the bed, behind a wooden partition, a person coming back and
+sitting down stayed at 1.24×: the field has to reach the motion.
+
+Next, a second board becomes the hand, so AMOS can learn which changes follow
+its own act; the life survives a power cut; facts arrive in a LALO journal.
+The body, its build and every record are in [amos3/README.md](amos3/README.md).
 
 ---
 
