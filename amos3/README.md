@@ -117,6 +117,42 @@ back to the empty room's level and glyph 0 returned
 In both positions a person standing still cannot be told from an empty room.
 The eye sees motion, and only where the field reaches it.
 
+## Step 3 — the life survives a power cut
+
+The subject lives inside an `amos.c` Snapshot in PSRAM. Every 60 steps the
+board writes it through `amos.c`'s own `snapshot_save` to a wear-levelled FAT
+partition, `life` (8 MB), in two slots written in turn. FAT will not rename
+over a file, so the older slot is removed first and the newer one stays whole
+while the save runs. On start both slots are loaded: the valid one with the
+later tick wins and the board prints `wake` instead of `birth`; a slot that
+fails its hash or validation is reported as `rejected`. `world.tick` counts
+the subject's steps.
+
+```json
+{"wake":"bb144e90b980b9dc","tick":780,"glyphs":3,"rejected":0,"reset":11}
+{"saved":1,"seed":"bb144e90b980b9dc","tick":840,"ms":4472}
+```
+
+A woken life keeps its transmitter. Before this, one reset moved the eye from
+`e0:55:3d:f2:fa:7d` (90 frames in 3 s) to `06:a5:56:8d:ab:65` (37), and the
+life acquired a new glyph within 13 s. The locked MAC is now kept in NVS and
+wins over a busier stranger while it still delivers 6 frames in 3 s.
+
+### Gate
+
+- `tools/life_test.c` on the host, under AddressSanitizer: 11 of 11. After two
+  saves the newest slot is torn in half, and the life wakes from the older one
+  with `rejected` 1. An earlier version of the code cut a long path to the
+  directory's own name; the test caught the save removing the directory and
+  putting the snapshot in its place.
+- On the board: born as `bb144e90b980b9dc` and saved at tick 60; a reset woke
+  it at tick 60. After two cable pulls and a reflash it woke as
+  `bb144e90b980b9dc` at tick 780 with 3 glyphs and nothing rejected; two more
+  resets locked `e0:55:3d:f2:fa:7d` with `kept` 1, and the next save carried
+  the same seed at tick 840.
+
+A save holds the loop for about 4.4 s, and a cut loses at most the last minute.
+
 ## Next
 
 A second board becomes the hand: AMOS commands it to transmit or stay silent
