@@ -85,6 +85,38 @@ One life, no rebirth, at least 12,656 bytes of stack left. Record:
 This life was born 188 s before the test and had already acquired its second
 glyph then; during the test it kept two. No one named either sign.
 
+A later life repeated the gate from the middle of the room: ratios 2.45 and
+2.78, glyph 0 while still and glyph 2 while waving in both repetitions, no
+rebirth ([results/wave-20261204-center.jsonl](results/wave-20261204-center.jsonl)).
+The numbers of acquired glyphs belong to one life; this one had three.
+
+## Room test — motion, not presence
+
+`tools/room_test.py` asks the person to leave the room, come back moving after
+two minutes and then stand still by the board. Fixed before the first run,
+first 3 s of each phase dropped: (1) back and moving, the median motion is at
+least twice the empty room's and the most frequent glyph differs from the
+empty room's; (2) a prediction reported either way: standing still stays below
+twice the empty room and keeps its glyph; (3) no birth. The spoken cues of both
+tests wait for a voice lock shared with the other speakers on the machine, so
+no other voice talks over a cue.
+
+| 2026-12-04, one life | empty | back, moving | ratio | standing still | ratio | glyph empty / back / still | verdict |
+|---|---:|---:|---:|---:|---:|---|---|
+| board on the bed, behind a wooden partition | 0.0822 | 0.1021 | 1.24 | 0.0780 | 0.95 | 0 / 0 / 0 | FAIL |
+| board in the middle of the room | 0.0608 | 0.2107 | 3.47 | 0.0605 | 1.00 | 0 / 1 / 0 | PASS |
+
+In the first run the person came back and sat down on the bed instead of
+moving: the phase held a 7 s burst on entering (0.14–0.36, glyphs 1 and 2) and
+otherwise stayed near the empty room
+([results/room-20261204.jsonl](results/room-20261204.jsonl)). From the middle
+of the room the motion stayed high for the whole phase and the subject
+answered with glyphs 1 and 2; within about 6 s of the cue to stand still it fell
+back to the empty room's level and glyph 0 returned
+([results/room-20261204-center.jsonl](results/room-20261204-center.jsonl)).
+In both positions a person standing still cannot be told from an empty room.
+The eye sees motion, and only where the field reaches it.
+
 ## Next
 
 A second board becomes the hand: AMOS commands it to transmit or stay silent
