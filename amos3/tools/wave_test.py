@@ -7,22 +7,45 @@ Frozen criterion: drop the first 3 s of each phase; the median motion while
 waving must be at least 2x the median of the preceding still phase, in both
 repetitions. Needs pyserial for a live run.
 """
-import json, statistics, subprocess, sys, time
+import json, os, shutil, statistics, subprocess, sys, time
 
 PLAN = [("prep", 30, "Get ready. Test starts in thirty seconds."), ("still1", 30, "Sit still"),
         ("wave1", 30, "Wave now"), ("still2", 30, "Sit still"), ("wave2", 30, "Wave now")]
+LOCK = "/tmp/claude-say-lock"  # the voice lock of the macOS session hooks: one speaker at a time
 
 
 def cue(text):
-    subprocess.Popen(["say", text])
+    if not text:
+        return
+    got = False
+    for _ in range(120):  # same 60 s cap as the hooks; a dead holder's lock is taken over
+        try:
+            os.mkdir(LOCK)
+            got = True
+            break
+        except FileExistsError:
+            pass
+        try:
+            os.kill(int(open(LOCK + "/pid").read()), 0)
+        except ProcessLookupError:
+            shutil.rmtree(LOCK, ignore_errors=True)
+            continue
+        except (OSError, ValueError):
+            pass
+        time.sleep(0.5)
+    if got:
+        open(LOCK + "/pid", "w").write(str(os.getpid()))
     subprocess.Popen(["osascript", "-e", f'display notification "{text}" with title "AMOS eye"'])
+    subprocess.run(["say", text])  # the phase starts once the cue has been spoken
+    if got:
+        shutil.rmtree(LOCK, ignore_errors=True)
 
 
-def run(port, out):
+def run(port, out, plan=PLAN):
     import serial
     eye = serial.Serial(port, 115200, timeout=0.2)
     with open(out, "w") as f:
-        for phase, seconds, text in PLAN:
+        for phase, seconds, text in plan:
             cue(text)
             t0, buf = time.time(), b""
             while time.time() - t0 < seconds:
@@ -30,8 +53,12 @@ def run(port, out):
                 while b"\n" in buf:
                     line, buf = buf.split(b"\n", 1)
                     s = line.decode("utf-8", "replace").strip()
-                    if s.startswith("{"):
+                    if not s.startswith("{"):
+                        continue
+                    try:
                         f.write(json.dumps({"phase": phase, "dt": round(time.time() - t0, 2), "eye": json.loads(s)}) + "\n")
+                    except ValueError:
+                        pass  # a line cut while waiting for the voice lock
     cue("Done")
 
 
