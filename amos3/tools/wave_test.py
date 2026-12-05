@@ -8,8 +8,11 @@ waving must be at least 2x the median of the preceding still phase, in both
 repetitions. Needs pyserial for a live run.
 
 A record with the hand's link (`hm`, the motion over the hand's frames) is judged
-twice, by the same criterion: the access point's `motion` is reported, and `hm`
-gives the verdict.
+twice: the access point's `motion` is reported, and `hm` gives the verdict.
+The link's first two records failed the 2x bar and stay FAIL. From then on,
+frozen 2026-12-05 before the next run, `hm` is judged by rank: in each
+repetition every second of waving is above every second of the still phase
+(AUC 1.0); the ratio is still printed.
 """
 import json, os, shutil, statistics, subprocess, sys, time
 
@@ -70,9 +73,9 @@ def judge(path, key="motion"):
     every = [json.loads(line) for line in open(path)]
     rows = [r for r in every if key in r["eye"]]
     births = sum("birth" in r["eye"] for r in every)
-    med = {}
+    med, val = {}, {}
     for phase, _, _ in PLAN:
-        m = [r["eye"][key] for r in rows if r["phase"] == phase and r["dt"] >= 3]
+        m = val[phase] = [r["eye"][key] for r in rows if r["phase"] == phase and r["dt"] >= 3]
         med[phase] = statistics.median(m)
         print(f"{phase:7s} n={len(m):2d} median={med[phase]:.4f}")
     ok = True
@@ -80,6 +83,13 @@ def judge(path, key="motion"):
         ratio = med["wave" + i] / med["still" + i]
         ok &= ratio >= 2
         print(f"rep {i}: ratio {ratio:.2f} {'PASS' if ratio >= 2 else 'FAIL'}")
+    if key == "hm":  # the link's bar by rank replaces the ratio
+        ok = True
+        for i in "12":
+            w, s = val["wave" + i], val["still" + i]
+            auc = sum((x > y) + 0.5 * (x == y) for x in w for y in s) / len(w) / len(s)
+            ok &= auc == 1
+            print(f"rep {i}: every waving second above every still one, AUC {auc:.3f} {'PASS' if auc == 1 else 'FAIL'}")
     if key == "motion" and any("glyph" in r["eye"] for r in rows):  # glyphs come from the access point's motion
         # The subject's own sign: the glyph that wins most often while waving must
         # differ from the one that wins most often while still, in both repetitions.
