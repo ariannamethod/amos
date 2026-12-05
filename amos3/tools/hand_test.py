@@ -32,7 +32,8 @@ def judge(path, red):
     share = lambda a: sum(e["hand"] >= 10 for e in kept if e["act"] == a) / max(1, sum(e["act"] == a for e in kept))
     on, off = share(1), share(0)
     stack = [e["stack"] for e in rows if "stack" in e][-1]
-    ok = on >= 0.95 and off <= 0.05 and births == 0 and stack >= 4096
+    both = all(any(e["act"] == a for e in kept) for a in (0, 1))  # a record without silence never tests it
+    ok = both and on >= 0.95 and off <= 0.05 and births == 0 and stack >= 4096
     print(f"act=1: hand in {on:.1%} of {sum(e['act'] == 1 for e in kept)} s; act=0: hand in {off:.1%} of "
           f"{sum(e['act'] == 0 for e in kept)} s; births {births}; stack {stack} {'PASS' if ok else 'FAIL'}")
     return ok
