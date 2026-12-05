@@ -1,0 +1,10 @@
+menu "AMOS 3"
+
+config AMOS3_HAND_ON
+    bool "The hand transmits all the time (link test)"
+    default n
+    help
+        AMOS commands act=1 every second instead of 30 s on, 30 s off, so the
+        hand's frames give a second eye on the field between the boards.
+
+endmenu

@@ -28,7 +28,8 @@
 static uint8_t bssid[6];
 static int locked;
 static portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
-static struct { int n, rssi, hand; float s[SC], q[SC]; } win;
+/* hn, hrssi, hs, hq: the hand's frames, a second eye on the field between the boards */
+static struct { int n, rssi, hand, hn, hrssi; float s[SC], q[SC], hs[SC], hq[SC]; } win;
 /* ponytail: the hand is fixed by MAC; pairing through NVS when there is a second hand */
 static const uint8_t hand[6] = {0x7c, 0x0c, 0x5f, 0xdc, 0xf5, 0x40};
 static struct { uint8_t mac[6]; int n; } heard[16];
@@ -50,11 +51,48 @@ static void blink(int on)
  * (invalid on some frames) are skipped. */
 static int used(int k) { return (k >= 2 && k <= 26) || k >= 38; }
 
+/* One frame's amplitudes over the used subcarriers, divided by their mean;
+ * 0 when the frame carries no usable LLTF. */
+static int amplitudes(const wifi_csi_info_t *d, float *a)
+{
+    if (d->len < 2 * SC) return 0;
+    float mean = 0;
+    for (int k = 0; k < SC; k++) {
+        if (!used(k)) continue;
+        float im = d->buf[2 * k], re = d->buf[2 * k + 1];
+        a[k] = sqrtf(re * re + im * im);
+        mean += a[k];
+    }
+    if (mean <= 0) return 0;
+    mean /= 51; /* ponytail: per-frame mean removes the receiver's automatic gain */
+    for (int k = 0; k < SC; k++) if (used(k)) a[k] /= mean;
+    return 1;
+}
+
+/* Mean temporal coefficient of variation across the used subcarriers. */
+static float cv(const float *s, const float *q, int n)
+{
+    float motion = 0;
+    for (int k = 0; k < SC; k++) {
+        if (!used(k)) continue;
+        float m = s[k] / n, v = q[k] / n - m * m;
+        if (m > 0) motion += sqrtf(v > 0 ? v : 0) / m;
+    }
+    return motion / 51;
+}
+
 static void on_csi(void *ctx, wifi_csi_info_t *d)
 {
+    float a[SC];
     if (!memcmp(d->mac, hand, 6)) { /* the hand is counted apart: never the eye's lock, never its motion */
+        int ok = amplitudes(d, a);
         portENTER_CRITICAL(&lock);
         win.hand++;
+        if (ok) {
+            for (int k = 0; k < SC; k++) if (used(k)) { win.hs[k] += a[k]; win.hq[k] += a[k] * a[k]; }
+            win.hn++;
+            win.hrssi += d->rx_ctrl.rssi;
+        }
         portEXIT_CRITICAL(&lock);
         return;
     }
@@ -67,18 +105,9 @@ static void on_csi(void *ctx, wifi_csi_info_t *d)
         portEXIT_CRITICAL(&lock);
         return;
     }
-    if (memcmp(d->mac, bssid, 6) || d->len < 2 * SC) return;
-    float a[SC], mean = 0;
-    for (int k = 0; k < SC; k++) {
-        if (!used(k)) continue;
-        float im = d->buf[2 * k], re = d->buf[2 * k + 1];
-        a[k] = sqrtf(re * re + im * im);
-        mean += a[k];
-    }
-    if (mean <= 0) return;
-    mean /= 51; /* ponytail: per-frame mean removes the receiver's automatic gain */
+    if (memcmp(d->mac, bssid, 6) || !amplitudes(d, a)) return;
     portENTER_CRITICAL(&lock);
-    for (int k = 0; k < SC; k++) if (used(k)) { float x = a[k] / mean; win.s[k] += x; win.q[k] += x * x; }
+    for (int k = 0; k < SC; k++) if (used(k)) { win.s[k] += a[k]; win.q[k] += a[k] * a[k]; }
     win.n++;
     win.rssi += d->rx_ctrl.rssi;
     portEXIT_CRITICAL(&lock);
@@ -205,24 +234,22 @@ void app_main(void)
         portEXIT_CRITICAL(&lock);
         /* ponytail: step 4a commands the hand 30 s on, 30 s off; the subject takes the act over in 4b */
         int was = act;
+#ifdef CONFIG_AMOS3_HAND_ON
+        act = 1; /* link test: the hand transmits all the time */
+#else
         act = (int)(esp_timer_get_time() / 30000000) & 1;
+#endif
         uint8_t cmd[2] = {act, ch}; /* the channel too: neighbouring channels overlap, the hand must not settle on one */
         esp_now_send(hand, cmd, 2);
         static int beat;
         blink(++beat % 30 == 0);
         float temp = 0;
         temperature_sensor_get_celsius(ts, &temp);
-        float motion = 0;
-        if (w.n > 1) {
-            for (int k = 0; k < SC; k++) {
-                if (!used(k)) continue;
-                float m = w.s[k] / w.n, v = w.q[k] / w.n - m * m;
-                if (m > 0) motion += sqrtf(v > 0 ? v : 0) / m;
-            }
-            motion /= 51;
-        }
+        float motion = w.n > 1 ? cv(w.s, w.q, w.n) : 0, hm = w.hn > 1 ? cv(w.hs, w.hq, w.hn) : 0;
+        int hrssi = w.hn ? w.hrssi / w.hn : 0;
         if (w.n < 2) {
-            printf("{\"t\":%lld,\"n\":%d,\"act\":%d,\"hand\":%d,\"temp\":%.1f}\n", esp_timer_get_time() / 1000, w.n, was, w.hand, temp);
+            printf("{\"t\":%lld,\"n\":%d,\"act\":%d,\"hand\":%d,\"hn\":%d,\"hrssi\":%d,\"hm\":%.4f,\"temp\":%.1f}\n",
+                   esp_timer_get_time() / 1000, w.n, was, w.hand, w.hn, hrssi, hm, temp);
             continue;
         }
         Observation now = {{motion, 0., 0.}};
@@ -239,9 +266,10 @@ void app_main(void)
         const double *mix = amos->glyph.sequence + AMOS_K - AMOS_G;
         int glyph = 0;
         for (int i = 1; i < AMOS_G; i++) if (mix[i] > mix[glyph]) glyph = i;
-        printf("{\"t\":%lld,\"n\":%d,\"rssi\":%d,\"motion\":%.4f,\"glyph\":%d,\"glyphs\":%d,\"fam\":%.3f,\"err\":%.4f,\"act\":%d,\"hand\":%d,\"temp\":%.1f,\"stack\":%u}\n",
+        printf("{\"t\":%lld,\"n\":%d,\"rssi\":%d,\"motion\":%.4f,\"glyph\":%d,\"glyphs\":%d,\"fam\":%.3f,\"err\":%.4f,\"act\":%d,\"hand\":%d,\"hn\":%d,\"hrssi\":%d,\"hm\":%.4f,\"temp\":%.1f,\"stack\":%u}\n",
                esp_timer_get_time() / 1000, w.n, w.rssi / w.n, motion, glyph, amos->glyph.count,
-               amos->glyph.familiarity[AMOS_L - 1], err, was, w.hand, temp, (unsigned)uxTaskGetStackHighWaterMark(NULL));
+               amos->glyph.familiarity[AMOS_L - 1], err, was, w.hand, w.hn, hrssi, hm, temp,
+               (unsigned)uxTaskGetStackHighWaterMark(NULL));
         if (learned && life->world.tick % 60 == 0) {
             int64_t t0 = esp_timer_get_time();
             int ok = life_save(life, "/life", &next);

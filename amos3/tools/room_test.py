@@ -21,6 +21,11 @@ first 3 s of each phase dropped:
    presence by the floor. The median motion while standing still is at least 1.15x
    the median of both empty rooms, and a second standing still exceeds a second of
    empty room in at least 75% of pairs (AUC >= 0.75).
+
+A record with the hand's link is judged twice: the access point's `motion` and
+`rssi` are reported, and the hand's `hm` and `hrssi` give the verdict, by
+criteria 1 (without the glyph), 3, 4 and 5, frozen 2026-12-05 before the link's
+first run.
 """
 import sys
 sys.dont_write_bytecode = True
@@ -37,32 +42,33 @@ PLAN = [("prep", 30, "Get ready. Test starts in thirty seconds."),
         ("return", 5, "Come back in")]
 
 
-def judge(path):
+def judge(path, key="motion", level="rssi"):
     every = [json.loads(line) for line in open(path)]
-    rows = [r for r in every if "motion" in r["eye"] and r["dt"] >= 3]
+    rows = [r for r in every if key in r["eye"] and r["dt"] >= 3]
     births = sum("birth" in r["eye"] for r in every)
+    glyphs = key == "motion"  # glyphs come from the access point's motion
     med, mode = {}, {}
     for p in ("away", "back", "stand"):
         eye = [r["eye"] for r in rows if r["phase"] == p]
-        med[p] = statistics.median([e["motion"] for e in eye])
-        mode[p] = statistics.mode([e["glyph"] for e in eye])
+        med[p] = statistics.median([e[key] for e in eye])
+        mode[p] = statistics.mode([e.get("glyph") for e in eye]) if glyphs else None
         print(f"{p:5s} n={len(eye):3d} median={med[p]:.4f} glyph={mode[p]}")
     back, stand = med["back"] / med["away"], med["stand"] / med["away"]
-    ok = back >= 2 and mode["back"] != mode["away"]
+    ok = back >= 2 and (not glyphs or mode["back"] != mode["away"])
     print(f"1 back and moving: ratio {back:.2f}, glyph {mode['back']} vs {mode['away']} {'PASS' if ok else 'FAIL'}")
-    seen = stand >= 2 or mode["stand"] != mode["away"]
+    seen = stand >= 2 or (glyphs and mode["stand"] != mode["away"])
     print(f"2 standing still: ratio {stand:.2f}, glyph {mode['stand']} vs {mode['away']}: "
           + ("the eye sees a still person" if seen else "as predicted, motion only"))
     print(f"3 births during the test: {births} {'PASS' if births == 0 else 'FAIL'}")
     if any(r["phase"] == "away2" for r in rows):
-        rssi = {p: statistics.median([r["eye"]["rssi"] for r in rows if r["phase"] == p]) for p in ("away", "stand", "away2")}
+        rssi = {p: statistics.median([r["eye"][level] for r in rows if r["phase"] == p]) for p in ("away", "stand", "away2")}
         shift, drift = abs(rssi["stand"] - (rssi["away"] + rssi["away2"]) / 2), abs(rssi["away2"] - rssi["away"])
         level = shift >= 2 and shift >= 2 * drift
         print(f"4 presence by rssi: empty {rssi['away']} / {rssi['away2']}, standing still {rssi['stand']}, "
               f"shift {shift:.1f} dB, drift {drift:.1f} dB {'PASS' if level else 'FAIL'}")
         ok &= level
-        empty = [r["eye"]["motion"] for r in rows if r["phase"] in ("away", "away2")]
-        still = [r["eye"]["motion"] for r in rows if r["phase"] == "stand"]
+        empty = [r["eye"][key] for r in rows if r["phase"] in ("away", "away2")]
+        still = [r["eye"][key] for r in rows if r["phase"] == "stand"]
         auc = sum((x > y) + 0.5 * (x == y) for x in still for y in empty) / len(still) / len(empty)
         floor = statistics.median(still) / statistics.median(empty)
         breath = floor >= 1.15 and auc >= 0.75
@@ -74,4 +80,8 @@ def judge(path):
 if __name__ == "__main__":
     if sys.argv[1] != "--analyze":
         run(sys.argv[1], sys.argv[2], PLAN)
-    sys.exit(0 if judge(sys.argv[2]) else 1)
+    ok = judge(sys.argv[2])
+    if any("hm" in json.loads(line)["eye"] for line in open(sys.argv[2])):
+        print("the hand's link:")
+        ok = judge(sys.argv[2], "hm", "hrssi")
+    sys.exit(0 if ok else 1)
