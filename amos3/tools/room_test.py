@@ -3,7 +3,8 @@
   python room_test.py PORT OUT.jsonl      run the cued test, then judge it
   python room_test.py --analyze OUT.jsonl judge an existing record
 
-Start a two-minute timer when you hear "Leave the room"; come back when it rings,
+Wait at least 10 m from the door: the field passes through it. Start a two-minute
+timer when you hear "Leave the room"; come back when it rings,
 keep moving until "Stand still by the board"; the same timer again for "Leave the
 room again". Frozen before the first run, the
 first 3 s of each phase dropped:
@@ -27,11 +28,11 @@ import json, statistics
 from wave_test import run
 
 PLAN = [("prep", 30, "Get ready. Test starts in thirty seconds."),
-        ("leave", 20, "Leave the room now. Come back in two minutes."),
+        ("leave", 20, "Leave the room now. Wait at least ten meters from the door. Come back in two minutes."),
         ("away", 100, None),
         ("back", 40, "Come in and move around"),
         ("stand", 60, "Stand still by the board"),
-        ("leave2", 20, "Leave the room again. Come back in two minutes."),
+        ("leave2", 20, "Leave the room again. Wait at least ten meters from the door. Come back in two minutes."),
         ("away2", 100, None),
         ("return", 5, "Come back in")]
 

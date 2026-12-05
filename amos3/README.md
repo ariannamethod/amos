@@ -203,9 +203,50 @@ nothing rejected. Records:
 
 A save holds the loop for about 4.4 s, and a cut loses at most the last minute.
 
+## Step 4a — the hand obeys
+
+`hand/` is a second ESP-IDF project, for a Seeed XIAO ESP32-C6. Under ESP-IDF
+nothing powers that board's RF switch: GPIO3 low turns it on, GPIO14 low picks
+the ceramic antenna. The hand hops channels until it hears AMOS's ESP-NOW
+command, then moves to the channel the command names; neighbouring channels
+overlap, and once it settled on the wrong one. While the command says `act` 1
+it broadcasts 50 frames per second at 6 Mbit/s OFDM, because 11b frames carry
+no LLTF for AMOS's CSI. Six seconds after the last command it falls silent: a
+save holds AMOS's loop for about 4.5 s. AMOS counts the hand's CSI frames apart
+from the eye; they never take the lock and never enter `motion`. In this step
+the board's code, not the subject, commands the hand, 30 s on and 30 s off.
+Each line carries the act in force and `hand`, the hand's frames in that second:
+
+```json
+{"t":279072,"n":11,"rssi":-65,"motion":0.0746,"glyph":0,"glyphs":3,"fam":0.996,"err":-0.0072,"act":1,"hand":50,"stack":12564}
+```
+
+### Gate
+
+`tools/hand_test.py`, fixed before the first run, the first 3 s after each
+switch dropped: at least 10 hand frames in at least 95% of the `act` 1 seconds
+and in at most 5% of the `act` 0 seconds; no birth; at least 4096 bytes of stack
+left. Red control, the hand unplugged: not one hand frame.
+
+| 2026-12-05, life bb144e90 | act 1 | act 0 | verdict |
+|---|---:|---:|---|
+| first run | 94.4% of 124 s | 0.0% of 113 s | FAIL, the hand rebooted twice |
+| hand unplugged | — | — | 0 frames in 108 s, PASS |
+| second run | 100% of 107 s | 0% of 117 s | PASS on 280 s; a USB drop cut the record |
+| third run | 100% of 112 s | 0% of 129 s | PASS on 300 s, the hand's uptime unbroken |
+
+In the first run the hand's clock restarted at the second of its second
+silence. Plugged back into the same USB hub it switched off at once, and AMOS
+restarted at that moment; power is the suspect, not proven. The hand now
+prints its reset reason on boot, and the last two runs record the hand's own
+lines beside AMOS's: [first](results/hand-20261205.jsonl),
+[red](results/hand-20261205-red.jsonl),
+[second](results/hand-20261205-2.jsonl) ([hand](results/hand-20261205-2-hand.jsonl)),
+[third](results/hand-20261205-3.jsonl) ([hand](results/hand-20261205-3-hand.jsonl)).
+
 ## Next
 
-A second board becomes the hand: AMOS commands it to transmit or stay silent
-and receives that link in `x1`, so it can learn which changes in the field
-follow its own act and which come from the world. Then the fact journal, the
-named glyph voice with `near`, and the page the board serves.
+The subject takes the act over: its own action commands the hand, the hand's
+link enters `x1`, and AMOS can learn which changes in the field follow its own
+act and which come from the world. Then the fact journal, the named glyph voice
+with `near`, and the page the board serves.
