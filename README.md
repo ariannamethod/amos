@@ -56,14 +56,20 @@ named either sign.
 | The subject: the same test, plus its own sign | 2.50× and 3.04×; glyph 0 still, glyph 1 waving, 27 of 27 seconds each |
 | A later life, from the middle of the room | 2.45× and 2.78×; glyph 0 still, glyph 2 waving |
 | A person comes back moving, then stands still | 3.47× the empty room with another glyph; standing still 1.00×, the empty room's glyph |
+| A person stands still, the empty room measured 10 m from the door | 1.90× the empty room's floor; a standing second exceeds an empty one in 93% of pairs |
+| The same waving hand before and after a power cut | the same glyph, 2, on both sides of the cut |
 
-**The eye sees motion.** A person standing still beside the board looks like an
-empty room. From the bed, behind a wooden partition, a person coming back and
-sitting down stayed at 1.24×: the field has to reach the motion.
+**The eye sees motion, and a body standing close.** A person standing still
+raises the floor of the field: breath and the sway of a standing body move the
+channel. It shows only against an empty room that is really empty: the field
+passes through wooden walls, and a person waiting just behind the door, or a
+neighbour across the corridor, is still in it. From the bed, behind a wooden
+partition, a person coming back and sitting down stayed at 1.24×: the field has
+to reach the motion.
 
 **A life survives a power cut.** The subject is saved to flash every minute;
 after a pulled cable the board wakes as the same life instead of being born
-again.
+again, and a waving hand wins the same sign as before the cut.
 
 Next, a second board becomes the hand, so AMOS can learn which changes follow
 its own act; facts arrive in a LALO journal.

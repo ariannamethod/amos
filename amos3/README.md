@@ -90,7 +90,7 @@ A later life repeated the gate from the middle of the room: ratios 2.45 and
 rebirth ([results/wave-20261204-center.jsonl](results/wave-20261204-center.jsonl)).
 The numbers of acquired glyphs belong to one life; this one had three.
 
-## Room test — motion, not presence
+## Room test — motion, then presence
 
 `tools/room_test.py` asks the person to leave the room, come back moving after
 two minutes and then stand still by the board. Fixed before the first run,
@@ -114,8 +114,38 @@ of the room the motion stayed high for the whole phase and the subject
 answered with glyphs 1 and 2; within about 6 s of the cue to stand still it fell
 back to the empty room's level and glyph 0 returned
 ([results/room-20261204-center.jsonl](results/room-20261204-center.jsonl)).
-In both positions a person standing still cannot be told from an empty room.
-The eye sees motion, and only where the field reaches it.
+In both positions a person standing still could not be told from that empty
+room. By the person's account they waited just outside the door during both
+empty phases, and the field reaches through a wooden door (below): these empty
+rooms were not empty.
+
+### Presence — the floor
+
+`room_test.py` now sends the person away a second time, as a control for drift,
+and asks them to wait at least 10 m from the door. Fixed before the first run
+with it: (4) the median RSSI while standing still differs from the mean of the
+two empty rooms by at least 2 dB and by at least twice the drift between them.
+Item (5) was written after the third record below and fixed before the fourth:
+the median motion while standing still is at least 1.15 times the median of
+both empty rooms, and a second of standing still exceeds a second of empty room
+in at least 75% of pairs (AUC).
+
+| 2026-12-05, life bb144e90 | empty rooms | standing still | (4) RSSI | (5) floor | counted |
+|---|---:|---:|---|---|---|
+| locked out, waited in the lobby | 0.045 for 262 s | — | — | — | no, nobody came back |
+| waited just behind the door | 0.057 / 0.153 | 0.057 | 3.5 dB | 0.64, AUC 0.352 | no, the second empty room was not empty |
+| 10 m away | 0.048 / 0.047 | 0.060 | 0.5 dB FAIL | 1.26, AUC 0.885 | item (5) written from this record |
+| 10 m away, standing closer to the board | 0.058 / 0.066 | 0.122 | 2.0 dB PASS | 1.90, AUC 0.932 PASS | yes |
+
+A person standing still raises the floor of the field: breath and the small
+sway of a standing body move the channel, and the closer to the board the more.
+The level does not hold: the same position gave 0.5 dB once and 2.0 dB once.
+The field also reaches across the corridor: in the last record the motion rose
+to 0.156 while a neighbour, by the person's account, entered the room opposite.
+Records: [lobby](results/room-20261205-void-lockout.jsonl),
+[door](results/room-20261205-presence-door.jsonl),
+[10 m](results/room-20261205-presence.jsonl),
+[closer](results/room-20261205-floor.jsonl).
 
 ## Step 3 — the life survives a power cut
 

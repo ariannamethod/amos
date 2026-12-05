@@ -24,7 +24,7 @@ records are in [amos3/README.md](amos3/README.md).
 - `a11f2ce`: the room test. Behind a wooden partition a person coming back
   moved the field 1.24 times the empty room, FAIL; from the middle of the room
   3.47, PASS. A person standing still stayed at 0.95 and 1.00 of the empty
-  room: the eye sees motion, not presence.
+  room; the person had waited just behind the door during those empty phases.
 - `3293764`: the life survives a power cut. The Snapshot sits in PSRAM and is
   saved every 60 steps through `snapshot_save` into two FAT slots written in
   turn; on start the valid slot with the later tick wins and the board prints
@@ -35,10 +35,15 @@ records are in [amos3/README.md](amos3/README.md).
   power cut. The first pair failed because the board was moved during the cut;
   the repeat with the board in place passed, and the life woke at the tick of
   its last save.
+- This entry, presence: the room test sends the person away twice and 10 m from
+  the door. The RSSI shift of a still person held once of two (0.5 and 2.0 dB).
+  The floor of motion, written as a criterion from one clean record and frozen
+  before the next, passed: 1.90 times the empty room, AUC 0.932. A still body
+  close to the board is seen by its breath and sway.
 
 Limitations: one board, one room, one uncontrolled transmitter. The signal says
-that the channel moved, not who moved it, and a person standing still looks
-like an empty room. Next: a second board becomes the hand, so AMOS can learn
+that the channel moved, not who moved it; a still body is seen close to the
+board, and the field reaches through wooden walls into the corridor. Next: a second board becomes the hand, so AMOS can learn
 which changes of the field follow its own act.
 
 ## 2026-11-02 — acquired consequences guide the next read
