@@ -9,6 +9,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "driver/gpio.h"
+#include "driver/temperature_sensor.h"
 #include "esp_event.h"
 #include "esp_now.h"
 #include "esp_system.h"
@@ -33,10 +34,15 @@ static void on_recv(const esp_now_recv_info_t *info, const uint8_t *data, int le
 void app_main(void)
 {
     /* XIAO ESP32-C6: GPIO3 low powers the RF switch, GPIO14 low selects the ceramic antenna */
-    gpio_config_t rf = {.pin_bit_mask = (1ULL << 3) | (1ULL << 14), .mode = GPIO_MODE_OUTPUT};
+    gpio_config_t rf = {.pin_bit_mask = (1ULL << 3) | (1ULL << 14) | (1ULL << 15), .mode = GPIO_MODE_OUTPUT};
     ESP_ERROR_CHECK(gpio_config(&rf));
     gpio_set_level(3, 0);
     gpio_set_level(14, 0);
+    gpio_set_level(15, 1); /* the orange user LED, lit by low: one second in thirty, a sign of life */
+    temperature_sensor_handle_t ts;
+    temperature_sensor_config_t tc = TEMPERATURE_SENSOR_CONFIG_DEFAULT(20, 100);
+    ESP_ERROR_CHECK(temperature_sensor_install(&tc, &ts));
+    ESP_ERROR_CHECK(temperature_sensor_enable(ts));
 
     printf("{\"boot\":%d}\n", (int)esp_reset_reason()); /* a hand that reboots goes silent: say why */
     ESP_ERROR_CHECK(nvs_flash_init());
@@ -55,7 +61,7 @@ void app_main(void)
     esp_now_rate_config_t rate = {.phymode = WIFI_PHY_MODE_11G, .rate = WIFI_PHY_RATE_6M};
     ESP_ERROR_CHECK(esp_now_set_peer_rate_config(all, &rate));
 
-    int ch = 1, sent = 0;
+    int ch = 1, sent = 0, beat = 0;
     ESP_ERROR_CHECK(esp_wifi_set_channel(ch, WIFI_SECOND_CHAN_NONE));
     int64_t now = esp_timer_get_time(), hop = now + 1100000, report = now + 1000000;
     for (;;) {
@@ -76,8 +82,11 @@ void app_main(void)
             if (esp_now_send(all, &b, 1) == ESP_OK) sent++;
         }
         if (now >= report) {
-            printf("{\"t\":%lld,\"ch\":%d,\"act\":%d,\"age\":%lld,\"sent\":%d}\n", now / 1000, ch, act,
-                   age == INT64_MAX ? -1LL : age / 1000, sent);
+            float temp = 0;
+            temperature_sensor_get_celsius(ts, &temp);
+            gpio_set_level(15, ++beat % 30 != 0);
+            printf("{\"t\":%lld,\"ch\":%d,\"act\":%d,\"age\":%lld,\"sent\":%d,\"temp\":%.1f,\"rst\":%d}\n", now / 1000, ch, act,
+                   age == INT64_MAX ? -1LL : age / 1000, sent, temp, (int)esp_reset_reason()); /* the boot line is gone before the port opens */
             sent = 0;
             report += 1000000;
         }

@@ -11,6 +11,8 @@
 #include <string.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "driver/rmt_tx.h"
+#include "driver/temperature_sensor.h"
 #include "esp_event.h"
 #include "esp_heap_caps.h"
 #include "esp_now.h"
@@ -31,6 +33,18 @@ static struct { int n, rssi, hand; float s[SC], q[SC]; } win;
 static const uint8_t hand[6] = {0x7c, 0x0c, 0x5f, 0xdc, 0xf5, 0x40};
 static struct { uint8_t mac[6]; int n; } heard[16];
 static int heard_count;
+
+/* The board's red power LED burnt out on 12-05; the RGB LED on GPIO38 blinks
+ * red for one step in thirty instead (byte 0 lights red here), a sign the loop is alive. */
+static rmt_channel_handle_t led;
+static rmt_encoder_handle_t bits;
+static void blink(int on)
+{
+    static uint8_t grb[3]; /* RMT reads it after the call returns */
+    static const rmt_transmit_config_t once = {0};
+    grb[0] = on ? 16 : 0;
+    rmt_transmit(led, bits, grb, 3, &once);
+}
 
 /* Data subcarriers +2..+26 and -26..-1; DC, guards and the first word
  * (invalid on some frames) are skipped. */
@@ -124,6 +138,20 @@ static void lock_busiest(void)
 
 void app_main(void)
 {
+    rmt_tx_channel_config_t rc = {.gpio_num = 38, .clk_src = RMT_CLK_SRC_DEFAULT, .resolution_hz = 10000000,
+                                  .mem_block_symbols = 48, .trans_queue_depth = 1};
+    ESP_ERROR_CHECK(rmt_new_tx_channel(&rc, &led));
+    rmt_bytes_encoder_config_t bc = {.bit0 = {.level0 = 1, .duration0 = 3, .level1 = 0, .duration1 = 9}, /* 0.3/0.9 us */
+                                     .bit1 = {.level0 = 1, .duration0 = 9, .level1 = 0, .duration1 = 3},
+                                     .flags.msb_first = 1};
+    ESP_ERROR_CHECK(rmt_new_bytes_encoder(&bc, &bits));
+    ESP_ERROR_CHECK(rmt_enable(led));
+    blink(0);
+    temperature_sensor_handle_t ts;
+    temperature_sensor_config_t tc = TEMPERATURE_SENSOR_CONFIG_DEFAULT(20, 100);
+    ESP_ERROR_CHECK(temperature_sensor_install(&tc, &ts));
+    ESP_ERROR_CHECK(temperature_sensor_enable(ts));
+
     ESP_ERROR_CHECK(nvs_flash_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
@@ -180,6 +208,10 @@ void app_main(void)
         act = (int)(esp_timer_get_time() / 30000000) & 1;
         uint8_t cmd[2] = {act, ch}; /* the channel too: neighbouring channels overlap, the hand must not settle on one */
         esp_now_send(hand, cmd, 2);
+        static int beat;
+        blink(++beat % 30 == 0);
+        float temp = 0;
+        temperature_sensor_get_celsius(ts, &temp);
         float motion = 0;
         if (w.n > 1) {
             for (int k = 0; k < SC; k++) {
@@ -190,7 +222,7 @@ void app_main(void)
             motion /= 51;
         }
         if (w.n < 2) {
-            printf("{\"t\":%lld,\"n\":%d,\"act\":%d,\"hand\":%d}\n", esp_timer_get_time() / 1000, w.n, was, w.hand);
+            printf("{\"t\":%lld,\"n\":%d,\"act\":%d,\"hand\":%d,\"temp\":%.1f}\n", esp_timer_get_time() / 1000, w.n, was, w.hand, temp);
             continue;
         }
         Observation now = {{motion, 0., 0.}};
@@ -207,9 +239,9 @@ void app_main(void)
         const double *mix = amos->glyph.sequence + AMOS_K - AMOS_G;
         int glyph = 0;
         for (int i = 1; i < AMOS_G; i++) if (mix[i] > mix[glyph]) glyph = i;
-        printf("{\"t\":%lld,\"n\":%d,\"rssi\":%d,\"motion\":%.4f,\"glyph\":%d,\"glyphs\":%d,\"fam\":%.3f,\"err\":%.4f,\"act\":%d,\"hand\":%d,\"stack\":%u}\n",
+        printf("{\"t\":%lld,\"n\":%d,\"rssi\":%d,\"motion\":%.4f,\"glyph\":%d,\"glyphs\":%d,\"fam\":%.3f,\"err\":%.4f,\"act\":%d,\"hand\":%d,\"temp\":%.1f,\"stack\":%u}\n",
                esp_timer_get_time() / 1000, w.n, w.rssi / w.n, motion, glyph, amos->glyph.count,
-               amos->glyph.familiarity[AMOS_L - 1], err, was, w.hand, (unsigned)uxTaskGetStackHighWaterMark(NULL));
+               amos->glyph.familiarity[AMOS_L - 1], err, was, w.hand, temp, (unsigned)uxTaskGetStackHighWaterMark(NULL));
         if (learned && life->world.tick % 60 == 0) {
             int64_t t0 = esp_timer_get_time();
             int ok = life_save(life, "/life", &next);

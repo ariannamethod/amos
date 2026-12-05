@@ -215,10 +215,12 @@ no LLTF for AMOS's CSI. Six seconds after the last command it falls silent: a
 save holds AMOS's loop for about 4.5 s. AMOS counts the hand's CSI frames apart
 from the eye; they never take the lock and never enter `motion`. In this step
 the board's code, not the subject, commands the hand, 30 s on and 30 s off.
-Each line carries the act in force and `hand`, the hand's frames in that second:
+Each line carries the act in force, `hand`, the hand's frames in that second,
+and `temp`, the chip's own sensor in °C (±2 °C between 20 and 100 °C in
+ESP-IDF's sensor table):
 
 ```json
-{"t":279072,"n":11,"rssi":-65,"motion":0.0746,"glyph":0,"glyphs":3,"fam":0.996,"err":-0.0072,"act":1,"hand":50,"stack":12564}
+{"t":174786,"n":7,"rssi":-54,"motion":0.0378,"glyph":0,"glyphs":7,"fam":0.700,"err":-0.0630,"act":1,"hand":52,"temp":37.4,"stack":12468}
 ```
 
 ### Gate
@@ -234,6 +236,8 @@ left. Red control, the hand unplugged: not one hand frame.
 | hand unplugged | — | — | 0 frames in 108 s, PASS |
 | second run | 100% of 107 s | 0% of 117 s | PASS on 280 s; a USB drop cut the record |
 | third run | 100% of 112 s | 0% of 129 s | PASS on 300 s, the hand's uptime unbroken |
+| fourth run, each board in its own port | 100% of 113 s | 0% of 123 s | PASS on 300 s, the hand's uptime unbroken |
+| hand unplugged, again | — | — | 0 frames in 106 s, PASS |
 
 In the first run the hand's clock restarted at the second of its second
 silence. Plugged back into the same USB hub it switched off at once, and AMOS
@@ -243,6 +247,17 @@ lines beside AMOS's: [first](results/hand-20261205.jsonl),
 [red](results/hand-20261205-red.jsonl),
 [second](results/hand-20261205-2.jsonl) ([hand](results/hand-20261205-2-hand.jsonl)),
 [third](results/hand-20261205-3.jsonl) ([hand](results/hand-20261205-3-hand.jsonl)).
+
+Later that day AMOS's own USB cable failed, and the board's red power LED went
+dark for good; the chip and the life survived. The last two records were made
+on another cable, each board in its own port of the Mac, no hub. The RGB LED on GPIO38 now blinks red one step in thirty
+and the hand's orange LED lights one second in thirty, a sign the loop is
+alive. The hand repeats its reset reason in every line, since the boot line is
+gone before the port opens: 11, the USB reset after flashing, in all 302 of
+them. In the fourth run AMOS held 37.4–38.4 °C, the hand 40.5–41.5 °C; in the
+red control AMOS, just plugged back in, warmed from 24.4 to 32.4 °C:
+[fourth](results/hand-20261205-sterile.jsonl) ([hand](results/hand-20261205-sterile-hand.jsonl)),
+[red](results/hand-20261205-sterile-red.jsonl).
 
 ## Next
 
