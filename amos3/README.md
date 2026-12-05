@@ -140,9 +140,10 @@ wins over a busier stranger while it still delivers 6 frames in 3 s.
 
 ### Gate
 
-- `tools/life_test.c` on the host, under AddressSanitizer: 11 of 11. After two
+- `tools/life_test.c` on the host, under AddressSanitizer: 13 of 13. After two
   saves the newest slot is torn in half, and the life wakes from the older one
-  with `rejected` 1. An earlier version of the code cut a long path to the
+  with `rejected` 1; with both slots torn there is nothing to wake and both are
+  reported. An earlier version of the code cut a long path to the
   directory's own name; the test caught the save removing the directory and
   putting the snapshot in its place.
 - On the board: born as `bb144e90b980b9dc` and saved at tick 60; a reset woke
@@ -150,6 +151,25 @@ wins over a busier stranger while it still delivers 6 frames in 3 s.
   `bb144e90b980b9dc` at tick 780 with 3 glyphs and nothing rejected; two more
   resets locked `e0:55:3d:f2:fa:7d` with `kept` 1, and the next save carried
   the same seed at tick 840.
+
+The wave test was then run on this life before and after a power cut. Fixed
+before the run: the glyph that wins most often while the hand waves is the same
+on both sides of the cut, in all four repetitions.
+
+| 2026-12-05 | wave median before | glyph before | wave median after | glyph after | verdict |
+|---|---:|---|---:|---|---|
+| board moved during the cut | 0.321 / 0.321 | 2 (25/26, 24/26) | 0.194 / 0.171 | 1 (16/27, 18/24) | FAIL |
+| cable pulled at the computer, board moved 1–2 mm | 0.291 / 0.368 | 2 (25/27, 27/27) | 0.269 / 0.305 | 2 (24/26, 25/25) | PASS |
+
+Moving the board changed the field, and the same wave moved it less. The
+map from motion to glyph held in both runs of the failed pair: glyph 0 below
+0.10, glyph 1 at 0.15–0.20, glyph 2 from 0.25. In the second pair the life woke
+at tick 8100, the tick of its last save before the cut, with 3 glyphs and
+nothing rejected. Records:
+[before](results/wave-20261205-before-cut.jsonl) and
+[after](results/wave-20261205-after-cut.jsonl) the first cut,
+[before](results/wave-20261205-before-cut-2.jsonl) and
+[after](results/wave-20261205-after-cut-2.jsonl) the second.
 
 A save holds the loop for about 4.4 s, and a cut loses at most the last minute.
 

@@ -35,6 +35,10 @@ int main(int argc, char **argv)
     s.world.tick = 40; CHECK(life_save(&s, dir, &next) && next == 1);
     CHECK(life_load(&w, dir, &next, &rejected) && w.world.tick == 40 && rejected == 0);
 
+    /* Both slots torn: nothing to wake, both reported. */
+    CHECK(truncate(a, size / 2) == 0 && truncate(b, size / 2) == 0);
+    CHECK(!life_load(&w, dir, &next, &rejected) && rejected == 2);
+
     remove(a); remove(b);
     CHECK(!life_load(&w, dir, &next, &rejected) && rejected == 0);
     printf("%s\n", fails ? "FAIL" : "ALL PASS");
