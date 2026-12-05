@@ -6,3 +6,4 @@ hand/build/
 hand/sdkconfig
 hand/sdkconfig.old
 hand/.cache/
+firmware/build-link/

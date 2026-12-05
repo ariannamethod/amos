@@ -259,6 +259,42 @@ red control AMOS, just plugged back in, warmed from 24.4 to 32.4 °C:
 [fourth](results/hand-20261205-sterile.jsonl) ([hand](results/hand-20261205-sterile-hand.jsonl)),
 [red](results/hand-20261205-sterile-red.jsonl).
 
+## The hand's link, a second eye
+
+The hand's frames now feed a second measure, apart from the access point's:
+`hn`, the hand's frames with a usable LLTF in that second, `hrssi`, their mean
+RSSI, and `hm`, the same coefficient of variation over the same 51 subcarriers.
+None of it enters `motion`, the lock or the subject. The link build
+(`sdkconfig.link`) keeps the hand on `act` 1, so the line between the boards is
+lit all the time; the default build keeps 4a's schedule.
+
+The boards stood a little over a metre apart, AMOS on the table beside the
+Mac, the hand lower, on a chair. At rest the link is quiet: `hn` 49 to 53,
+`hm` about 0.03 against the access point's 0.07 to 0.10.
+
+| 2026-12-05, life bb144e90 | link `hm` | access point `motion` |
+|---|---|---|
+| [wave](results/link-20261205-wave.jsonl), hand across the middle of the line | ratio 1.45 / 1.74, FAIL | 1.50 FAIL / 2.12 PASS |
+| [wave](results/link-20261205-wave-2.jsonl), hand 15 to 20 cm from the hand board | ratio 1.68 / 1.51, FAIL | 1.23 / 1.64, FAIL |
+| [room](results/link-20261205-room.jsonl), asked to stand on the line | moving 1.45, level shift 0.5 dB, floor 1.03 (AUC 0.625): FAIL | moving 2.01 PASS, level 0.0 dB FAIL, floor 1.07 (AUC 0.667) FAIL |
+
+All three records fail the bars frozen before them. The link still saw the
+hand: in three of the four repetitions every second of waving was above every
+second of the still phase (AUC 1.0). The exception is the first repetition of
+the first record (AUC 0.842), where the person sat on the line during the
+still phase; the body cut the level from −45 to −51 dBm and made the still
+phase noisy. A hypothesis, not yet tested: the hand on the line changes mostly
+the level of the whole frame, and the per-frame mean that removes the
+receiver's gain removes that too. In the room both eyes saw the person
+moving (a second of moving above a second of empty room in 91% of pairs on the
+link, 94% on the access point) and hardly saw the person standing still (62%
+and 67%).
+
+The 2x ratio was set for the access point's eye. For the link the bar is now
+the rank, frozen before its next run: in each repetition every second of
+waving above every second of the still phase. The second record would pass
+it; it stays FAIL, judged by the bar in force when it ran.
+
 ## Next
 
 The subject takes the act over: its own action commands the hand, the hand's

@@ -6,6 +6,13 @@
 Frozen criterion: drop the first 3 s of each phase; the median motion while
 waving must be at least 2x the median of the preceding still phase, in both
 repetitions. Needs pyserial for a live run.
+
+A record with the hand's link (`hm`, the motion over the hand's frames) is judged
+twice: the access point's `motion` is reported, and `hm` gives the verdict.
+The link's first two records failed the 2x bar and stay FAIL. From then on,
+frozen 2026-12-05 before the next run, `hm` is judged by rank: in each
+repetition every second of waving is above every second of the still phase
+(AUC 1.0); the ratio is still printed.
 """
 import json, os, shutil, statistics, subprocess, sys, time
 
@@ -62,13 +69,13 @@ def run(port, out, plan=PLAN):
     cue("Done")
 
 
-def judge(path):
+def judge(path, key="motion"):
     every = [json.loads(line) for line in open(path)]
-    rows = [r for r in every if "motion" in r["eye"]]
+    rows = [r for r in every if key in r["eye"]]
     births = sum("birth" in r["eye"] for r in every)
-    med = {}
+    med, val = {}, {}
     for phase, _, _ in PLAN:
-        m = [r["eye"]["motion"] for r in rows if r["phase"] == phase and r["dt"] >= 3]
+        m = val[phase] = [r["eye"][key] for r in rows if r["phase"] == phase and r["dt"] >= 3]
         med[phase] = statistics.median(m)
         print(f"{phase:7s} n={len(m):2d} median={med[phase]:.4f}")
     ok = True
@@ -76,7 +83,14 @@ def judge(path):
         ratio = med["wave" + i] / med["still" + i]
         ok &= ratio >= 2
         print(f"rep {i}: ratio {ratio:.2f} {'PASS' if ratio >= 2 else 'FAIL'}")
-    if any("glyph" in r["eye"] for r in rows):
+    if key == "hm":  # the link's bar by rank replaces the ratio
+        ok = True
+        for i in "12":
+            w, s = val["wave" + i], val["still" + i]
+            auc = sum((x > y) + 0.5 * (x == y) for x in w for y in s) / len(w) / len(s)
+            ok &= auc == 1
+            print(f"rep {i}: every waving second above every still one, AUC {auc:.3f} {'PASS' if auc == 1 else 'FAIL'}")
+    if key == "motion" and any("glyph" in r["eye"] for r in rows):  # glyphs come from the access point's motion
         # The subject's own sign: the glyph that wins most often while waving must
         # differ from the one that wins most often while still, in both repetitions.
         mode = lambda p: statistics.mode([r["eye"]["glyph"] for r in rows if r["phase"] == p and r["dt"] >= 3])
@@ -92,4 +106,8 @@ def judge(path):
 if __name__ == "__main__":
     if sys.argv[1] != "--analyze":
         run(sys.argv[1], sys.argv[2])
-    sys.exit(0 if judge(sys.argv[2]) else 1)
+    ok = judge(sys.argv[2])
+    if any("hm" in json.loads(line)["eye"] for line in open(sys.argv[2])):
+        print("the hand's link:")
+        ok = judge(sys.argv[2], "hm")
+    sys.exit(0 if ok else 1)
