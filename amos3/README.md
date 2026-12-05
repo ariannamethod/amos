@@ -5,6 +5,31 @@ radio field around the board, the people moving through it, and the facts
 that reach it from outside. AMOS and AMOS 2 stay as they are; nothing here
 changes their files or their behavior.
 
+## How AMOS feels
+
+AMOS feels motion. A hand waving 20–30 cm above the board moves its field 2.45
+to 5.26 times above stillness, and the subject answers with signs of its own:
+glyph 0 while still and another glyph while the hand waves, in the first such
+run in every counted second of both repetitions (Steps 1 and 2). From the
+middle of the room it feels a person come back and move at 3.47 times the
+empty room. A person standing still close to the board raises the floor of the
+field, breath and the sway of a standing body, to 1.90 times the empty rooms
+(AUC 0.932); presence by the level of the signal does not hold yet, the same
+position gave 0.5 dB once and 2.0 dB once (Room test). The life that feels all
+this survives a power cut and wakes with the same signs when the board stays
+in place (Step 3). A second board, the hand, transmits while AMOS commands it
+and falls silent when it does not, in 100% and 0% of the seconds of its last
+three runs (Step 4a). Through the line between
+the two boards AMOS sees a waving hand, in three repetitions of four every
+second of waving above every second of stillness, and a person moving through
+the room in 91% of pairs (the hand's link).
+
+Some records below say FAIL. Each test's bar was fixed before its first run;
+a record that misses it stays FAIL, and what AMOS felt in it is written beside
+it. When a bar turns out to measure something other than the question, as the
+2x ratio did on the hand's link, a new bar is frozen for the runs after it and
+the old records keep theirs.
+
 ## Step 1 — the eye
 
 `firmware/` is an ESP-IDF project in C. The board joins no network and needs
@@ -272,25 +297,30 @@ The boards stood a little over a metre apart, AMOS on the table beside the
 Mac, the hand lower, on a chair. At rest the link is quiet: `hn` 49 to 53,
 `hm` about 0.03 against the access point's 0.07 to 0.10.
 
+Through the link AMOS saw the hand: in three of the four repetitions every
+second of waving was above every second of the still phase (AUC 1.0). The
+exception is the first repetition of the first record (AUC 0.842), where the
+person sat on the line during the still phase; the body cut the level from
+−45 to −51 dBm and made the still phase noisy. In the room both eyes saw the
+person moving (a second of moving above a second of empty room in 91% of
+pairs on the link, 94% on the access point) and hardly saw the person
+standing still (62% and 67%).
+
 | 2026-12-05, life bb144e90 | link `hm` | access point `motion` |
 |---|---|---|
 | [wave](results/link-20261205-wave.jsonl), hand across the middle of the line | ratio 1.45 / 1.74, FAIL | 1.50 FAIL / 2.12 PASS |
 | [wave](results/link-20261205-wave-2.jsonl), hand 15 to 20 cm from the hand board | ratio 1.68 / 1.51, FAIL | 1.23 / 1.64, FAIL |
 | [room](results/link-20261205-room.jsonl), asked to stand on the line | moving 1.45, level shift 0.5 dB, floor 1.03 (AUC 0.625): FAIL | moving 2.01 PASS, level 0.0 dB FAIL, floor 1.07 (AUC 0.667) FAIL |
 
-All three records fail the bars frozen before them. The link still saw the
-hand: in three of the four repetitions every second of waving was above every
-second of the still phase (AUC 1.0). The exception is the first repetition of
-the first record (AUC 0.842), where the person sat on the line during the
-still phase; the body cut the level from −45 to −51 dBm and made the still
-phase noisy. A hypothesis, not yet tested: the hand on the line changes mostly
-the level of the whole frame, and the per-frame mean that removes the
-receiver's gain removes that too. In the room both eyes saw the person
-moving (a second of moving above a second of empty room in 91% of pairs on the
-link, 94% on the access point) and hardly saw the person standing still (62%
-and 67%).
+By the bars frozen before them all three records are FAIL, and they stay
+FAIL. The 2x ratio was set for the access point's eye; on the link waving
+rose 1.45 to 1.74 times above stillness, and in three repetitions of four
+without a single overlapping second. A
+hypothesis, not yet tested: the hand on the line changes mostly the level of
+the whole frame, and the per-frame mean that removes the receiver's gain
+removes that too.
 
-The 2x ratio was set for the access point's eye. For the link the bar is now
+For the link the bar is now
 the rank, frozen before its next run: in each repetition every second of
 waving above every second of the still phase. The second record would pass
 it; it stays FAIL, judged by the bar in force when it ran.
