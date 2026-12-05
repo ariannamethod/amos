@@ -3,6 +3,49 @@
 Project changes and working notes. Milestones belong in README.md; implementation
 history and verification belong here. The Arianna Method Manifesto governs both.
 
+## 2026-12-05 — AMOS 3: the subject in a body
+
+AMOS 3 runs `amos.c` unchanged on an ESP32-S3 board (32 MB octal flash, 16 MB
+octal PSRAM). AMOS and AMOS 2 are not touched. Its world is the radio field
+around the board: no network, no password, one transmitter that AMOS does not
+control. Each step is the following second of that field. Details, tables and
+records are in [amos3/README.md](amos3/README.md).
+
+- `f77879a` (2026-12-03): the eye. Promiscuous CSI from the transmitter that
+  delivers the most frames; 51 LLTF data subcarriers divided by their frame
+  mean; motion is the mean temporal coefficient of variation per second. Wave
+  gate, fixed before the run: waving at least twice the still median, 4.32 and
+  5.26.
+- `c9bd9d8` (2026-12-04): the subject on the board, `x0 = motion`, glyphs in
+  event mode. The first life died of a main-task stack overflow (3,728 bytes
+  needed, 3,584 given); the main task has 16 kB since. Gate: motion ratio 2.50
+  and 3.04, a waving glyph distinct from the still glyph in both repetitions,
+  no rebirth.
+- `a11f2ce`: the room test. Behind a wooden partition a person coming back
+  moved the field 1.24 times the empty room, FAIL; from the middle of the room
+  3.47, PASS. A person standing still stayed at 0.95 and 1.00 of the empty
+  room; the person had waited just behind the door during those empty phases.
+- `3293764`: the life survives a power cut. The Snapshot sits in PSRAM and is
+  saved every 60 steps through `snapshot_save` into two FAT slots written in
+  turn; on start the valid slot with the later tick wins and the board prints
+  `wake`. The locked transmitter is kept in NVS. A save holds the loop about
+  4.4 s.
+- This entry: `life_test.c` covers both slots torn (13 of 13 under
+  AddressSanitizer), and the same glyph wins a waving hand before and after a
+  power cut. The first pair failed because the board was moved during the cut;
+  the repeat with the board in place passed, and the life woke at the tick of
+  its last save.
+- This entry, presence: the room test sends the person away twice and 10 m from
+  the door. The RSSI shift of a still person held once of two (0.5 and 2.0 dB).
+  The floor of motion, written as a criterion from one clean record and frozen
+  before the next, passed: 1.90 times the empty room, AUC 0.932. A still body
+  close to the board is seen by its breath and sway.
+
+Limitations: one board, one room, one uncontrolled transmitter. The signal says
+that the channel moved, not who moved it; a still body is seen close to the
+board, and the field reaches through wooden walls into the corridor. Next: a second board becomes the hand, so AMOS can learn
+which changes of the field follow its own act.
+
 ## 2026-11-02 — acquired consequences guide the next read
 
 Started from merged `f876a96`. Rechecked both bodies of

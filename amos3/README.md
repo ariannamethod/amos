@@ -90,7 +90,7 @@ A later life repeated the gate from the middle of the room: ratios 2.45 and
 rebirth ([results/wave-20261204-center.jsonl](results/wave-20261204-center.jsonl)).
 The numbers of acquired glyphs belong to one life; this one had three.
 
-## Room test — motion, not presence
+## Room test — motion, then presence
 
 `tools/room_test.py` asks the person to leave the room, come back moving after
 two minutes and then stand still by the board. Fixed before the first run,
@@ -114,8 +114,38 @@ of the room the motion stayed high for the whole phase and the subject
 answered with glyphs 1 and 2; within about 6 s of the cue to stand still it fell
 back to the empty room's level and glyph 0 returned
 ([results/room-20261204-center.jsonl](results/room-20261204-center.jsonl)).
-In both positions a person standing still cannot be told from an empty room.
-The eye sees motion, and only where the field reaches it.
+In both positions a person standing still could not be told from that empty
+room. By the person's account they waited just outside the door during both
+empty phases, and the field reaches through a wooden door (below): these empty
+rooms were not empty.
+
+### Presence — the floor
+
+`room_test.py` now sends the person away a second time, as a control for drift,
+and asks them to wait at least 10 m from the door. Fixed before the first run
+with it: (4) the median RSSI while standing still differs from the mean of the
+two empty rooms by at least 2 dB and by at least twice the drift between them.
+Item (5) was written after the third record below and fixed before the fourth:
+the median motion while standing still is at least 1.15 times the median of
+both empty rooms, and a second of standing still exceeds a second of empty room
+in at least 75% of pairs (AUC).
+
+| 2026-12-05, life bb144e90 | empty rooms | standing still | (4) RSSI | (5) floor | counted |
+|---|---:|---:|---|---|---|
+| locked out, waited in the lobby | 0.045 for 262 s | — | — | — | no, nobody came back |
+| waited just behind the door | 0.057 / 0.153 | 0.057 | 3.5 dB | 0.64, AUC 0.352 | no, the second empty room was not empty |
+| 10 m away | 0.048 / 0.047 | 0.060 | 0.5 dB FAIL | 1.26, AUC 0.885 | item (5) written from this record |
+| 10 m away, standing closer to the board | 0.058 / 0.066 | 0.122 | 2.0 dB PASS | 1.90, AUC 0.932 PASS | yes |
+
+A person standing still raises the floor of the field: breath and the small
+sway of a standing body move the channel, and the closer to the board the more.
+The level does not hold: the same position gave 0.5 dB once and 2.0 dB once.
+The field also reaches across the corridor: in the last record the motion rose
+to 0.156 while a neighbour, by the person's account, entered the room opposite.
+Records: [lobby](results/room-20261205-void-lockout.jsonl),
+[door](results/room-20261205-presence-door.jsonl),
+[10 m](results/room-20261205-presence.jsonl),
+[closer](results/room-20261205-floor.jsonl).
 
 ## Step 3 — the life survives a power cut
 
@@ -140,9 +170,10 @@ wins over a busier stranger while it still delivers 6 frames in 3 s.
 
 ### Gate
 
-- `tools/life_test.c` on the host, under AddressSanitizer: 11 of 11. After two
+- `tools/life_test.c` on the host, under AddressSanitizer: 13 of 13. After two
   saves the newest slot is torn in half, and the life wakes from the older one
-  with `rejected` 1. An earlier version of the code cut a long path to the
+  with `rejected` 1; with both slots torn there is nothing to wake and both are
+  reported. An earlier version of the code cut a long path to the
   directory's own name; the test caught the save removing the directory and
   putting the snapshot in its place.
 - On the board: born as `bb144e90b980b9dc` and saved at tick 60; a reset woke
@@ -150,6 +181,25 @@ wins over a busier stranger while it still delivers 6 frames in 3 s.
   `bb144e90b980b9dc` at tick 780 with 3 glyphs and nothing rejected; two more
   resets locked `e0:55:3d:f2:fa:7d` with `kept` 1, and the next save carried
   the same seed at tick 840.
+
+The wave test was then run on this life before and after a power cut. Fixed
+before the run: the glyph that wins most often while the hand waves is the same
+on both sides of the cut, in all four repetitions.
+
+| 2026-12-05 | wave median before | glyph before | wave median after | glyph after | verdict |
+|---|---:|---|---:|---|---|
+| board moved during the cut | 0.321 / 0.321 | 2 (25/26, 24/26) | 0.194 / 0.171 | 1 (16/27, 18/24) | FAIL |
+| cable pulled at the computer, board moved 1–2 mm | 0.291 / 0.368 | 2 (25/27, 27/27) | 0.269 / 0.305 | 2 (24/26, 25/25) | PASS |
+
+Moving the board changed the field, and the same wave moved it less. The
+map from motion to glyph held in both runs of the failed pair: glyph 0 below
+0.10, glyph 1 at 0.15–0.20, glyph 2 from 0.25. In the second pair the life woke
+at tick 8100, the tick of its last save before the cut, with 3 glyphs and
+nothing rejected. Records:
+[before](results/wave-20261205-before-cut.jsonl) and
+[after](results/wave-20261205-after-cut.jsonl) the first cut,
+[before](results/wave-20261205-before-cut-2.jsonl) and
+[after](results/wave-20261205-after-cut-2.jsonl) the second.
 
 A save holds the loop for about 4.4 s, and a cut loses at most the last minute.
 
