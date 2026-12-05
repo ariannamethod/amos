@@ -13,6 +13,7 @@
 #include "freertos/task.h"
 #include "esp_event.h"
 #include "esp_heap_caps.h"
+#include "esp_now.h"
 #include "esp_random.h"
 #include "esp_system.h"
 #include "esp_timer.h"
@@ -25,7 +26,9 @@
 static uint8_t bssid[6];
 static int locked;
 static portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
-static struct { int n, rssi; float s[SC], q[SC]; } win;
+static struct { int n, rssi, hand; float s[SC], q[SC]; } win;
+/* ponytail: the hand is fixed by MAC; pairing through NVS when there is a second hand */
+static const uint8_t hand[6] = {0x7c, 0x0c, 0x5f, 0xdc, 0xf5, 0x40};
 static struct { uint8_t mac[6]; int n; } heard[16];
 static int heard_count;
 
@@ -35,6 +38,12 @@ static int used(int k) { return (k >= 2 && k <= 26) || k >= 38; }
 
 static void on_csi(void *ctx, wifi_csi_info_t *d)
 {
+    if (!memcmp(d->mac, hand, 6)) { /* the hand is counted apart: never the eye's lock, never its motion */
+        portENTER_CRITICAL(&lock);
+        win.hand++;
+        portEXIT_CRITICAL(&lock);
+        return;
+    }
     if (!locked) { /* count which transmitters actually deliver CSI on this channel */
         portENTER_CRITICAL(&lock);
         int i = 0;
@@ -122,6 +131,10 @@ void app_main(void)
     ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_start());
+    ESP_ERROR_CHECK(esp_now_init());
+    esp_now_peer_info_t peer = {.channel = 0, .ifidx = WIFI_IF_STA}; /* 0: the eye's channel */
+    memcpy(peer.peer_addr, hand, 6);
+    ESP_ERROR_CHECK(esp_now_add_peer(&peer));
 
     uint8_t ch = strongest_channel();
     ESP_ERROR_CHECK(esp_wifi_set_promiscuous(true));
@@ -153,7 +166,7 @@ void app_main(void)
         printf("{\"birth\":\"%016llx\",\"rejected\":%d,\"reset\":%d}\n", (unsigned long long)seed, rejected, reset);
     }
     Observation seen;
-    int alive = 0;
+    int alive = 0, act = 0;
 
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(1000));
@@ -162,6 +175,11 @@ void app_main(void)
         w = win;
         memset(&win, 0, sizeof win);
         portEXIT_CRITICAL(&lock);
+        /* ponytail: step 4a commands the hand 30 s on, 30 s off; the subject takes the act over in 4b */
+        int was = act;
+        act = (int)(esp_timer_get_time() / 30000000) & 1;
+        uint8_t cmd[2] = {act, ch}; /* the channel too: neighbouring channels overlap, the hand must not settle on one */
+        esp_now_send(hand, cmd, 2);
         float motion = 0;
         if (w.n > 1) {
             for (int k = 0; k < SC; k++) {
@@ -172,7 +190,7 @@ void app_main(void)
             motion /= 51;
         }
         if (w.n < 2) {
-            printf("{\"t\":%lld,\"n\":%d}\n", esp_timer_get_time() / 1000, w.n);
+            printf("{\"t\":%lld,\"n\":%d,\"act\":%d,\"hand\":%d}\n", esp_timer_get_time() / 1000, w.n, was, w.hand);
             continue;
         }
         Observation now = {{motion, 0., 0.}};
@@ -189,9 +207,9 @@ void app_main(void)
         const double *mix = amos->glyph.sequence + AMOS_K - AMOS_G;
         int glyph = 0;
         for (int i = 1; i < AMOS_G; i++) if (mix[i] > mix[glyph]) glyph = i;
-        printf("{\"t\":%lld,\"n\":%d,\"rssi\":%d,\"motion\":%.4f,\"glyph\":%d,\"glyphs\":%d,\"fam\":%.3f,\"err\":%.4f,\"stack\":%u}\n",
+        printf("{\"t\":%lld,\"n\":%d,\"rssi\":%d,\"motion\":%.4f,\"glyph\":%d,\"glyphs\":%d,\"fam\":%.3f,\"err\":%.4f,\"act\":%d,\"hand\":%d,\"stack\":%u}\n",
                esp_timer_get_time() / 1000, w.n, w.rssi / w.n, motion, glyph, amos->glyph.count,
-               amos->glyph.familiarity[AMOS_L - 1], err, (unsigned)uxTaskGetStackHighWaterMark(NULL));
+               amos->glyph.familiarity[AMOS_L - 1], err, was, w.hand, (unsigned)uxTaskGetStackHighWaterMark(NULL));
         if (learned && life->world.tick % 60 == 0) {
             int64_t t0 = esp_timer_get_time();
             int ok = life_save(life, "/life", &next);
