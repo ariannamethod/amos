@@ -1,7 +1,7 @@
 """Room test for the AMOS 3 eye: leave, come back moving, stand still by the board, leave again.
 
-  python room_test.py PORT OUT.jsonl      run the cued test, then judge it
-  python room_test.py --analyze OUT.jsonl judge an existing record
+  python room_test.py PORT OUT.jsonl [--link]      run the cued test, then judge it
+  python room_test.py --analyze OUT.jsonl [--link] judge an existing record
 
 Wait at least 10 m from the door: the field passes through it. Start a two-minute
 timer when you hear "Leave the room"; come back when it rings,
@@ -22,7 +22,8 @@ first 3 s of each phase dropped:
    the median of both empty rooms, and a second standing still exceeds a second of
    empty room in at least 75% of pairs (AUC >= 0.75).
 
-A record with the hand's link is judged twice: the access point's `motion` and
+--link, for a record made with the link build (the default firmware prints the
+link's fields as 0 when no hand transmits), judges it twice: the access point's `motion` and
 `rssi` are reported, and the hand's `hm` and `hrssi` give the verdict, by
 criteria 1 (without the glyph), 3, 4 and 5, frozen 2026-12-05 before the link's
 first run.
@@ -78,10 +79,12 @@ def judge(path, key="motion", level="rssi"):
 
 
 if __name__ == "__main__":
-    if sys.argv[1] != "--analyze":
-        run(sys.argv[1], sys.argv[2], PLAN)
-    ok = judge(sys.argv[2])
-    if any("hm" in json.loads(line)["eye"] for line in open(sys.argv[2])):
+    link = "--link" in sys.argv
+    args = [a for a in sys.argv[1:] if a != "--link"]
+    if args[0] != "--analyze":
+        run(args[0], args[1], PLAN)
+    ok = judge(args[1])
+    if link:
         print("the hand's link:")
-        ok = judge(sys.argv[2], "hm", "hrssi")
+        ok = judge(args[1], "hm", "hrssi")
     sys.exit(0 if ok else 1)
