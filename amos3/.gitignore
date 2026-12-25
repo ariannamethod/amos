@@ -7,3 +7,6 @@ hand/sdkconfig
 hand/sdkconfig.old
 hand/.cache/
 firmware/build-link/
+hand/build-*/
+hand/build-*.log
+hand/sdkconfig.esp32*

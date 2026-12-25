@@ -325,6 +325,46 @@ the rank, frozen before its next run: in each repetition every second of
 waving above every second of the still phase. The second record would pass
 it; it stays FAIL, judged by the bar in force when it ran.
 
+## Three hands
+
+AMOS now commands every hand in a list fixed by MAC: Teddy, the XIAO ESP32-C6
+of step 4a, and two ESP32-S3-N16R8 sticks. One ESP-NOW send reaches them all,
+and each hand's frames are counted apart. Each line keeps `hand`, `hn`, `hrssi`
+and `hm` for Teddy, so the old records and tools read as before, and adds
+`links`, one `[frames, n, rssi, motion]` per hand in the list's order:
+
+```json
+{"t":47231,"n":23,"rssi":-51,"motion":0.1749,"glyph":1,"glyphs":7,"fam":0.911,"err":-0.0653,"act":1,"hand":53,"hn":53,"hrssi":-42,"hm":0.0561,"links":[[53,53,-42,0.0561],[49,49,-21,0.0362],[52,52,-13,0.049]],"temp":44.4,"stack":12324}
+```
+
+The hand builds for the C6, the S3 and the classic ESP32:
+`idf.py -B build-<target> -D SDKCONFIG=sdkconfig.<target> set-target <target>`.
+Only the C6 gets the XIAO's RF switch and LED pins and the console on the
+native USB (`sdkconfig.defaults.esp32c6`); the S3 prints to both of its ports;
+the classic ESP32 has no temperature sensor and prints `"temp":null`. A new
+hand is one more line in `hands[]` and a flash of AMOS. The life woke through
+the flash: `{"wake":"bb144e90b980b9dc","tick":76740,"glyphs":7,"rejected":0,"reset":1}`.
+
+### Gate
+
+4a's bar, frozen before the run, now holds for each hand: at least 10 frames
+in at least 95% of the `act` 1 seconds and in at most 5% of the `act` 0
+seconds, the first 3 s after each switch dropped; no birth; at least 4096
+bytes of stack. Judged again with the new `hand_test.py`, every 4a record keeps
+its verdict.
+
+| 2026-12-25, life bb144e90 | act 1 | act 0 | frames/s in act 1 (median) | rssi |
+|---|---:|---:|---:|---:|
+| Teddy | 100% of 115 s | 0% of 118 s | 51 | −38 dBm |
+| S3 44:b1:76:ce:20:d4 | 100% of 115 s | 0% of 118 s | 51 | −21 dBm |
+| S3 e0:72:a1:d5:4b:18 | 100% of 115 s | 0% of 118 s | 52 | −13 dBm |
+
+PASS on 300 s, births 0, stack 12324. All four boards lay within reach of
+each other on one USB hub, so these levels say nothing yet about a room. The
+first S3 hand stayed on AMOS's channel 6 with its uptime unbroken and ran at
+54–55 °C while it transmitted, AMOS at 44.4–45.4 °C:
+[record](results/hand-20261225-three.jsonl) ([hand](results/hand-20261225-three-hand.jsonl)).
+
 ## Next
 
 The subject takes the act over: its own action commands the hand, the hand's
