@@ -1,3 +1,2 @@
-# Seeed XIAO ESP32-C6: 4MB flash, console on the native USB
+# 4MB flash: the XIAO ESP32-C6 and the T4 have 4MB; the S3 hands use the first 4MB of 16
 CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
-CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y

@@ -28,10 +28,15 @@
 static uint8_t bssid[6];
 static int locked;
 static portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
-/* hn, hrssi, hs, hq: the hand's frames, a second eye on the field between the boards */
-static struct { int n, rssi, hand, hn, hrssi; float s[SC], q[SC], hs[SC], hq[SC]; } win;
-/* ponytail: the hand is fixed by MAC; pairing through NVS when there is a second hand */
-static const uint8_t hand[6] = {0x7c, 0x0c, 0x5f, 0xdc, 0xf5, 0x40};
+/* ponytail: the hands are fixed by MAC; a new hand is one more line here and a flash of AMOS */
+static const uint8_t hands[][6] = {
+    {0x7c, 0x0c, 0x5f, 0xdc, 0xf5, 0x40}, /* Teddy, XIAO ESP32-C6: the hand of steps 4a and the link */
+    {0x44, 0xb1, 0x76, 0xce, 0x20, 0xd4}, /* ESP32-S3-N16R8 stick */
+    {0xe0, 0x72, 0xa1, 0xd5, 0x4b, 0x18}, /* ESP32-S3-N16R8 stick */
+};
+#define NH (int)(sizeof hands / sizeof *hands)
+/* h[i]: hand i's frames, each a second eye on the field between two boards */
+static struct { int n, rssi; float s[SC], q[SC]; struct { int frames, n, rssi; float s[SC], q[SC]; } h[NH]; } win;
 static struct { uint8_t mac[6]; int n; } heard[16];
 static int heard_count;
 
@@ -84,14 +89,15 @@ static float cv(const float *s, const float *q, int n)
 static void on_csi(void *ctx, wifi_csi_info_t *d)
 {
     float a[SC];
-    if (!memcmp(d->mac, hand, 6)) { /* the hand is counted apart: never the eye's lock, never its motion */
+    for (int i = 0; i < NH; i++) { /* a hand is counted apart: never the eye's lock, never its motion */
+        if (memcmp(d->mac, hands[i], 6)) continue;
         int ok = amplitudes(d, a);
         portENTER_CRITICAL(&lock);
-        win.hand++;
+        win.h[i].frames++;
         if (ok) {
-            for (int k = 0; k < SC; k++) if (used(k)) { win.hs[k] += a[k]; win.hq[k] += a[k] * a[k]; }
-            win.hn++;
-            win.hrssi += d->rx_ctrl.rssi;
+            for (int k = 0; k < SC; k++) if (used(k)) { win.h[i].s[k] += a[k]; win.h[i].q[k] += a[k] * a[k]; }
+            win.h[i].n++;
+            win.h[i].rssi += d->rx_ctrl.rssi;
         }
         portEXIT_CRITICAL(&lock);
         return;
@@ -190,8 +196,10 @@ void app_main(void)
     ESP_ERROR_CHECK(esp_wifi_start());
     ESP_ERROR_CHECK(esp_now_init());
     esp_now_peer_info_t peer = {.channel = 0, .ifidx = WIFI_IF_STA}; /* 0: the eye's channel */
-    memcpy(peer.peer_addr, hand, 6);
-    ESP_ERROR_CHECK(esp_now_add_peer(&peer));
+    for (int i = 0; i < NH; i++) {
+        memcpy(peer.peer_addr, hands[i], 6);
+        ESP_ERROR_CHECK(esp_now_add_peer(&peer));
+    }
 
     uint8_t ch = strongest_channel();
     ESP_ERROR_CHECK(esp_wifi_set_promiscuous(true));
@@ -240,16 +248,23 @@ void app_main(void)
         act = (int)(esp_timer_get_time() / 30000000) & 1;
 #endif
         uint8_t cmd[2] = {act, ch}; /* the channel too: neighbouring channels overlap, the hand must not settle on one */
-        esp_now_send(hand, cmd, 2);
+        esp_now_send(NULL, cmd, 2); /* NULL: every peer, and the peers are the hands */
         static int beat;
         blink(++beat % 30 == 0);
         float temp = 0;
         temperature_sensor_get_celsius(ts, &temp);
-        float motion = w.n > 1 ? cv(w.s, w.q, w.n) : 0, hm = w.hn > 1 ? cv(w.hs, w.hq, w.hn) : 0;
-        int hrssi = w.hn ? w.hrssi / w.hn : 0;
+        float motion = w.n > 1 ? cv(w.s, w.q, w.n) : 0, hm = 0;
+        int hrssi = 0;
+        char links[40 * NH], *p = links; /* every hand as [frames, n, rssi, motion]; hand/hn/hrssi/hm stay hand 0's */
+        for (int i = 0; i < NH; i++) {
+            float m = w.h[i].n > 1 ? cv(w.h[i].s, w.h[i].q, w.h[i].n) : 0;
+            int r = w.h[i].n ? w.h[i].rssi / w.h[i].n : 0;
+            if (!i) { hm = m; hrssi = r; }
+            p += snprintf(p, links + sizeof links - p, "%s[%d,%d,%d,%.4f]", i ? "," : "", w.h[i].frames, w.h[i].n, r, m);
+        }
         if (w.n < 2) {
-            printf("{\"t\":%lld,\"n\":%d,\"act\":%d,\"hand\":%d,\"hn\":%d,\"hrssi\":%d,\"hm\":%.4f,\"temp\":%.1f}\n",
-                   esp_timer_get_time() / 1000, w.n, was, w.hand, w.hn, hrssi, hm, temp);
+            printf("{\"t\":%lld,\"n\":%d,\"act\":%d,\"hand\":%d,\"hn\":%d,\"hrssi\":%d,\"hm\":%.4f,\"links\":[%s],\"temp\":%.1f}\n",
+                   esp_timer_get_time() / 1000, w.n, was, w.h[0].frames, w.h[0].n, hrssi, hm, links, temp);
             continue;
         }
         Observation now = {{motion, 0., 0.}};
@@ -266,9 +281,9 @@ void app_main(void)
         const double *mix = amos->glyph.sequence + AMOS_K - AMOS_G;
         int glyph = 0;
         for (int i = 1; i < AMOS_G; i++) if (mix[i] > mix[glyph]) glyph = i;
-        printf("{\"t\":%lld,\"n\":%d,\"rssi\":%d,\"motion\":%.4f,\"glyph\":%d,\"glyphs\":%d,\"fam\":%.3f,\"err\":%.4f,\"act\":%d,\"hand\":%d,\"hn\":%d,\"hrssi\":%d,\"hm\":%.4f,\"temp\":%.1f,\"stack\":%u}\n",
+        printf("{\"t\":%lld,\"n\":%d,\"rssi\":%d,\"motion\":%.4f,\"glyph\":%d,\"glyphs\":%d,\"fam\":%.3f,\"err\":%.4f,\"act\":%d,\"hand\":%d,\"hn\":%d,\"hrssi\":%d,\"hm\":%.4f,\"links\":[%s],\"temp\":%.1f,\"stack\":%u}\n",
                esp_timer_get_time() / 1000, w.n, w.rssi / w.n, motion, glyph, amos->glyph.count,
-               amos->glyph.familiarity[AMOS_L - 1], err, was, w.hand, w.hn, hrssi, hm, temp,
+               amos->glyph.familiarity[AMOS_L - 1], err, was, w.h[0].frames, w.h[0].n, hrssi, hm, links, temp,
                (unsigned)uxTaskGetStackHighWaterMark(NULL));
         if (learned && life->world.tick % 60 == 0) {
             int64_t t0 = esp_timer_get_time();

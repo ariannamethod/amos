@@ -1,0 +1,2 @@
+# Seeed XIAO ESP32-C6: the console on the native USB, its UART pins go nowhere
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y

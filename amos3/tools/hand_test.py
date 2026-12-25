@@ -8,6 +8,8 @@ Frozen before the first run, the first 3 s after each switch of act dropped: fra
 from the hand (hand >= 10) in at least 95% of the act=1 seconds and at most 5% of
 the act=0 seconds; no birth; at least 4096 bytes of stack left at the end.
 Red control, the hand unplugged: hand == 0 in every second.
+With several hands (`links`, one [frames, n, rssi, motion] per hand) the same bar
+holds for each hand; a record without `links` is judged by `hand` alone.
 """
 import sys
 sys.dont_write_bytecode = True
@@ -19,9 +21,11 @@ def judge(path, red):
     every = [json.loads(line) for line in open(path)]
     rows = [r["eye"] for r in every if "act" in r["eye"]]
     births = sum("birth" in r["eye"] for r in every)
+    hands = len(rows[0].get("links", [0]))
+    frames = lambda e, i: e["links"][i][0] if "links" in e else e["hand"]
     if red:
-        ok = all(e["hand"] == 0 for e in rows) and births == 0
-        print(f"red: {len(rows)} s, hand frames in {sum(e['hand'] > 0 for e in rows)}, births {births} {'PASS' if ok else 'FAIL'}")
+        ok = all(frames(e, i) == 0 for e in rows for i in range(hands)) and births == 0
+        print(f"red: {len(rows)} s, hand frames in {sum(any(frames(e, i) > 0 for i in range(hands)) for e in rows)}, births {births} {'PASS' if ok else 'FAIL'}")
         return ok
     kept, prev, since = [], None, 0
     for e in rows:
@@ -29,13 +33,16 @@ def judge(path, red):
             prev, since = e["act"], e["t"]
         if e["t"] - since >= 3000:
             kept.append(e)
-    share = lambda a: sum(e["hand"] >= 10 for e in kept if e["act"] == a) / max(1, sum(e["act"] == a for e in kept))
-    on, off = share(1), share(0)
+    share = lambda a, i: sum(frames(e, i) >= 10 for e in kept if e["act"] == a) / max(1, sum(e["act"] == a for e in kept))
     stack = [e["stack"] for e in rows if "stack" in e][-1]
     both = all(any(e["act"] == a for e in kept) for a in (0, 1))  # a record without silence never tests it
-    ok = both and on >= 0.95 and off <= 0.05 and births == 0 and stack >= 4096
-    print(f"act=1: hand in {on:.1%} of {sum(e['act'] == 1 for e in kept)} s; act=0: hand in {off:.1%} of "
-          f"{sum(e['act'] == 0 for e in kept)} s; births {births}; stack {stack} {'PASS' if ok else 'FAIL'}")
+    ok = both and births == 0 and stack >= 4096
+    for i in range(hands):
+        on, off = share(1, i), share(0, i)
+        ok = ok and on >= 0.95 and off <= 0.05
+        print(f"hand {i}: act=1: hand in {on:.1%} of {sum(e['act'] == 1 for e in kept)} s; act=0: hand in {off:.1%} of "
+              f"{sum(e['act'] == 0 for e in kept)} s")
+    print(f"births {births}; stack {stack} {'PASS' if ok else 'FAIL'}")
     return ok
 
 
