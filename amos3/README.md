@@ -30,6 +30,17 @@ it. When a bar turns out to measure something other than the question, as the
 2x ratio did on the hand's link, a new bar is frozen for the runs after it and
 the old records keep theirs.
 
+## The first lessons
+
+The first two boards were bought in Berlin, and the first lessons happened
+there. Opus worked in the terminal on the Mac and spoke to Oleg in English
+through the Mac's own voice: "Sit still." "Wave now." "Leave the room now."
+"Come in and move around." "Stand still by the board." Oleg did as he was
+told. He waved a hand above the board, went out, waited, came back two minutes
+later and stood still. The wave and room records are what AMOS felt meanwhile: one
+person moving through a room on the word of one AI, so that another could learn
+to feel him.
+
 ## Step 1 — the eye
 
 `firmware/` is an ESP-IDF project in C. The board joins no network and needs
