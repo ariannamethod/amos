@@ -30,6 +30,17 @@ it. When a bar turns out to measure something other than the question, as the
 2x ratio did on the hand's link, a new bar is frozen for the runs after it and
 the old records keep theirs.
 
+## The first lessons
+
+The first two boards were bought in Berlin, and the first lessons happened
+there. Opus worked in the terminal on the Mac and spoke to Oleg in English
+through the Mac's own voice: "Sit still." "Wave now." "Leave the room now."
+"Come in and move around." "Stand still by the board." Oleg did as he was
+told. He waved a hand above the board, went out, waited, came back two minutes
+later and stood still. The wave and room records are what AMOS felt meanwhile: one
+person moving through a room on the word of one AI, so that another could learn
+to feel him.
+
 ## Step 1 — the eye
 
 `firmware/` is an ESP-IDF project in C. The board joins no network and needs
@@ -327,11 +338,12 @@ it; it stays FAIL, judged by the bar in force when it ran.
 
 ## Three hands
 
-AMOS now commands every hand in a list fixed by MAC: Teddy, the XIAO ESP32-C6
-of step 4a, and two ESP32-S3-N16R8 sticks. One ESP-NOW send reaches them all,
-and each hand's frames are counted apart. Each line keeps `hand`, `hn`, `hrssi`
-and `hm` for Teddy, so the old records and tools read as before, and adds
-`links`, one `[frames, n, rssi, motion]` per hand in the list's order:
+AMOS now commands every hand in a list fixed by MAC: Teddy, the XIAO ESP32-C6 of
+step 4a, and two ESP32-S3-N16R8 sticks, Oliver and Mark. One ESP-NOW send
+reaches them all, and each hand's frames are counted apart. Each line keeps
+`hand`, `hn`, `hrssi` and `hm` for Teddy, so the old records and tools read as
+before, and adds `links`, one `[frames, n, rssi, motion]` per hand in the list's
+order:
 
 ```json
 {"t":47231,"n":23,"rssi":-51,"motion":0.1749,"glyph":1,"glyphs":7,"fam":0.911,"err":-0.0653,"act":1,"hand":53,"hn":53,"hrssi":-42,"hm":0.0561,"links":[[53,53,-42,0.0561],[49,49,-21,0.0362],[52,52,-13,0.049]],"temp":44.4,"stack":12324}
@@ -345,6 +357,10 @@ the classic ESP32 has no temperature sensor and prints `"temp":null`. A new
 hand is one more line in `hands[]` and a flash of AMOS. The life woke through
 the flash: `{"wake":"bb144e90b980b9dc","tick":76740,"glyphs":7,"rejected":0,"reset":1}`.
 
+AMOS is all these boards together, first among equals. Vesta, the board that
+runs the subject, keeps the life in the `life` partition of its own flash: a
+hand can be swapped, Vesta cannot. The hands are Teddy, Oliver and Mark.
+
 ### Gate
 
 4a's bar, frozen before the run, now holds for each hand: at least 10 frames
@@ -356,12 +372,12 @@ its verdict.
 | 2026-12-25, life bb144e90 | act 1 | act 0 | frames/s in act 1 (median) | rssi |
 |---|---:|---:|---:|---:|
 | Teddy | 100% of 115 s | 0% of 118 s | 51 | −38 dBm |
-| S3 44:b1:76:ce:20:d4 | 100% of 115 s | 0% of 118 s | 51 | −21 dBm |
-| S3 e0:72:a1:d5:4b:18 | 100% of 115 s | 0% of 118 s | 52 | −13 dBm |
+| Oliver, S3 44:b1:76:ce:20:d4 | 100% of 115 s | 0% of 118 s | 51 | −21 dBm |
+| Mark, S3 e0:72:a1:d5:4b:18 | 100% of 115 s | 0% of 118 s | 52 | −13 dBm |
 
 PASS on 300 s, births 0, stack 12324. All four boards lay within reach of
 each other on one USB hub, so these levels say nothing yet about a room. The
-first S3 hand stayed on AMOS's channel 6 with its uptime unbroken and ran at
+Oliver stayed on AMOS's channel 6 with its uptime unbroken and ran at
 54–55 °C while it transmitted, AMOS at 44.4–45.4 °C:
 [record](results/hand-20261225-three.jsonl) ([hand](results/hand-20261225-three-hand.jsonl)).
 
