@@ -18,6 +18,10 @@
 #include "nvs_flash.h"
 #include "soc/soc_caps.h"
 
+#if CONFIG_IDF_TARGET_ESP32 /* the classic ESP32 here is the T4, the only hand with a screen */
+void face_start(void);
+#endif
+
 /* ponytail: the pair is fixed by MAC; pairing through NVS when there is a second AMOS */
 static const uint8_t amos[6] = {0x38, 0x44, 0xbe, 0xcc, 0xbd, 0xf4};
 static const uint8_t all[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
@@ -47,6 +51,9 @@ void app_main(void)
     temperature_sensor_config_t tc = TEMPERATURE_SENSOR_CONFIG_DEFAULT(20, 100);
     ESP_ERROR_CHECK(temperature_sensor_install(&tc, &ts));
     ESP_ERROR_CHECK(temperature_sensor_enable(ts));
+#endif
+#if CONFIG_IDF_TARGET_ESP32
+    face_start();
 #endif
 
     printf("{\"boot\":%d}\n", (int)esp_reset_reason()); /* a hand that reboots goes silent: say why */

@@ -376,10 +376,54 @@ its verdict.
 | Mark, S3 e0:72:a1:d5:4b:18 | 100% of 115 s | 0% of 118 s | 52 | −13 dBm |
 
 PASS on 300 s, births 0, stack 12324. All four boards lay within reach of
-each other on one USB hub, so these levels say nothing yet about a room. The
+each other on one USB hub, so these levels say nothing yet about a room.
 Oliver stayed on AMOS's channel 6 with its uptime unbroken and ran at
 54–55 °C while it transmitted, AMOS at 44.4–45.4 °C:
 [record](results/hand-20261225-three.jsonl) ([hand](results/hand-20261225-three-hand.jsonl)).
+
+## Dan, a fourth hand with a face
+
+Dan is a LilyGO T4 V1.3: a classic ESP32 (ESP32-D0WDQ6-V3, MAC
+2c:bc:bb:a8:01:a0) with a 320×240 ILI9341 screen and three buttons. It joins as
+one more line in `hands[]` and runs the hand firmware built for `esp32`; its
+USB bridge carries a flash only at 115200 baud, at 460800 and 921600 the reads
+lost bytes. AMOS is now five boards: Vesta and the hands Teddy, Oliver, Mark
+and Dan.
+
+Dan's face (`hand/main/face.c`) shows caveLLMan's hieroglyphs three at a time.
+The one in amber moves each second and the page turns every three; the middle
+button (IO38) switches between words, glyphs and both. `tools/glyphs.py` takes
+the 88 SVGs of caveLLMan's `glyphs/` in its canonical order
+(`ariannamethod/semantic_tokenizer.h`), renders them with macOS's own SVG
+renderer into 96×96 bits and the letters of their names from Menlo bold, and
+writes `hand/main/glyphs.h`. The face is still a gallery: AMOS's command
+carries the act and the channel and nothing else, so what Dan shows is
+caveLLMan's order and a clock, not AMOS.
+
+### Gate
+
+4a's bar for each of the four hands, 300 s a run, AMOS on channel 11:
+
+| run | Teddy | Oliver | Mark | Dan | verdict |
+|---|---:|---:|---:|---:|---|
+| 2026-12-25, first | 100% / 0% | 85.5% / 0% | 100% / 0% | 100% / 0% | FAIL |
+| 2026-12-25, second | 100% / 0% | 96.4% / 0% | 100% / 0% | 100% / 0% | PASS |
+| 2026-12-27, Dan's face on | 100% / 0% | 100% / 0% | 100% / 0% | 100% / 0% | PASS |
+
+Each cell is the share of the `act` 1 seconds and of the `act` 0 seconds with
+the hand's frames: 110 and 124 s in the first run, 111 and 117 s in the second,
+109 and 128 s in the third; births 0, stack 12284 in all three. In the first
+run Oliver lost one of its five `act` 1 windows, a median of 6 frames a second
+against 47–50 in the others, at −31 to −37 dBm; its own lines were not
+recorded, so the cause is not measured. In the second Oliver passed with little
+to spare and its USB console printed nothing. In the third the face ran and was
+switched through all three modes by its button, Dan kept its uptime and channel
+11, and the medians were 51, 51, 52 and 52 frames a second. AMOS's saves now
+take 4.8–5.8 s (`"ms"` in the save lines), close to the 6 s after which a hand
+falls silent:
+[first](results/hand-20261225-four.jsonl) ([Dan](results/hand-20261225-four-hand.jsonl)),
+[second](results/hand-20261225-four-b.jsonl),
+[third](results/hand-20261227-dan.jsonl) ([Dan](results/hand-20261227-dan-hand.jsonl)).
 
 ## Next
 
