@@ -33,6 +33,7 @@ static const uint8_t hands[][6] = {
     {0x7c, 0x0c, 0x5f, 0xdc, 0xf5, 0x40}, /* Teddy, XIAO ESP32-C6: the hand of steps 4a and the link */
     {0x44, 0xb1, 0x76, 0xce, 0x20, 0xd4}, /* ESP32-S3-N16R8 stick */
     {0xe0, 0x72, 0xa1, 0xd5, 0x4b, 0x18}, /* ESP32-S3-N16R8 stick */
+    {0x2c, 0xbc, 0xbb, 0xa8, 0x01, 0xa0}, /* LilyGO T4 V1.3, classic ESP32 */
 };
 #define NH (int)(sizeof hands / sizeof *hands)
 /* h[i]: hand i's frames, each a second eye on the field between two boards */
